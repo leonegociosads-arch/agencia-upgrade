@@ -2217,3 +2217,103 @@ comunicação: perguntas, categorias, funil, valores salvos, payload do lead, Su
   parte do U, 3 completam). Não está ligado ao Builder nem à Home, usa a mesma amostragem da logo, tem
   `noindex` e responde 404 em produção (mesmo padrão de `/builder/experiencia`). Mapeamento das partes
   (Site = metade prata, Tráfego = metade verde, Design = base curva do U) é só para a demonstração.
+
+## Nova Home (26/11/2026)
+
+Base: briefing do dono "PROMPT MASTER — Redesign completo da Home" (26/11/2026). Escopo: Home, cabeçalho e
+rodapé (compartilhados), pré-seleção de serviço no Builder e eventos `home_*`. Banco, autenticação, admin,
+`/projetos` (conteúdo), `/privacidade` (texto) e as perguntas do Builder não mudaram.
+
+### Estrutura e componentes
+
+- Ordem do briefing: header → Hero → "O que você quer tirar do papel?" (`#servicos`) → portfólio
+  (`#projetos`) → diferenciais (`#sobre`) → Security Control (`#seguranca`) → plataformas (`#solucoes`) →
+  processo (`#como-funciona`, mantém os links antigos) → FAQ (`#perguntas`) → CTA final (`#contato`) → footer.
+- Copy e dados fora dos componentes: `features/site/data/home/` (`homeContent.ts`, `homeProjects.ts`,
+  `platforms.ts`, `homeLinks.ts`, `statusLabels.ts`). Novo case = um item em `HOME_PROJECTS`; nova plataforma
+  = um item em `PLATFORMS` + um visual em `PlatformsSection`.
+- Saíram `CapabilitiesSection`, `HowItWorksSection`, `ProjectsTeaserSection` e `useCapabilitiesScrollMotion`
+  (substituídos pelas seções novas). `journeySteps.ts` continua sendo do Builder (progresso geral); a Home
+  agora mostra o processo comercial de 5 etapas do briefing, que é outra coisa.
+- `FinalCtaSection` continua um componente só: `/projetos` usa o padrão de antes (sem mudança visual); a Home
+  usa `variant="home"`.
+
+### Hero
+
+- A logo em partículas aprovada continua sendo a área visual (mesma lógica de carga: computador no ocioso,
+  toque com prévia estática até o 1º gesto). É o ponto de extensão para WebGL/3D/animações do logo.
+- Título maior que o `display` do Design System (só no H1 da Home), em duas frases num único H1; "Merece um
+  Upgrade." em verde com traço desenhado (CSS, uma vez). Entrada 100% CSS (protege o LCP, Etapa 30).
+- No computador, a coluna de texto termina antes do miolo do "U" (`max-width` calculado pelo tamanho do
+  envelope das partículas). O recorte diagonal decorativo (`.heroAccentGraphic`) saiu do JSX: ficava atrás do
+  microcopy e da nova faixa de frentes; a regra CSS ficou para a direção de arte decidir.
+- CTA principal "Começar meu projeto" → `/builder`; secundário "Explorar projetos" → `/#projetos`.
+
+### Cabeçalho e rodapé
+
+- Menu: Serviços · Projetos · Soluções · Sobre · Contato (`PRIMARY_NAV`). Só `/projetos` é página; os outros
+  são âncoras de seções que existem (destino provisório até existirem landing pages). Links com `/` na frente
+  para funcionarem de qualquer página. Os 5 itens aparecem na barra a partir de 1024px (abaixo, no menu).
+- CTA do cabeçalho e do fechamento: "Montar meu Upgrade" (texto do briefing; substitui "Monte seu Upgrade" na
+  Home e no cabeçalho de todas as páginas). `/projetos` mantém o próprio CTA final como estava.
+- Menu mobile: Esc fecha e devolve o foco ao botão; botão com 44px; itens com 48px.
+- Rodapé em colunas (marca + descrição, Serviços, Projetos, Plataformas, Contato, legal). Contato só com canal
+  configurado; sem canal, a coluna mostra "Conte seu projeto pelo Builder". Nenhuma rede, endereço ou CNPJ.
+
+### Builder
+
+- **Pré-seleção pela URL** (`/builder?servico=site|trafego|design`, `features/builder/logic/servicePreselection.ts`):
+  só numa tela de escolha sem rascunho/edição; nunca duplica serviço confirmado; nunca apaga nada (dispara a
+  mesma ação do clique no card); sai da URL logo depois de lida (recarregar não reabre). Testes unitários e E2E.
+- **Sistemas Personalizados — NÃO implementado no Builder real (pendência fundamentada).** O banco aceitaria
+  (o projeto do lead é JSONB; nenhuma constraint de serviço), mas o risco está no produto:
+  - `ServiceId` é usado em ~40 arquivos, e vários são `Record<ServiceId, …>` visuais: arte de cada carta do
+    seletor (`ServiceSelectorCard`: imagem, recorte, flutuação), cutscene, tema do painel especial, fundo,
+    título do resumo. Uma 4ª carta exige arte própria (não pode ser inventada) e um seletor desenhado para 3.
+  - Também mudariam o schema do lead (`leadPayloadSchema`), o schema de analytics, o Lead Score
+    (`calculateLeadScore`), os filtros do admin e o protótipo "O U que se monta" (3 serviços completam o U).
+  - Hoje uma ideia de sistema já tem caminho real: "Criar um site" → "Plataforma / Sistema" (com login,
+    painel, pagamentos/assinaturas e integrações). O card "Tenho uma ideia de sistema" abre o Builder na
+    escolha de serviços e diz isso numa dica curta.
+  - Proposta para a 2ª etapa (sem migração): `ServiceId` ganha `"sistemas"` com 4 perguntas de escolha única
+    (tipo de ideia; problema principal; funcionalidades essenciais — múltipla; estágio atual), arte da carta,
+    tema, título de resumo, entrada no `leadPayloadSchema`/analytics e um perfil no Lead Score. Exige a arte da
+    4ª carta e decisão do dono sobre o seletor com 4 opções.
+
+### Portfólio, plataformas e Security Control
+
+- SM Design e Kai Hikari reaproveitam necessidade, solução, recursos (só títulos conferidos) e capturas de
+  `features/projects/data/projects.ts`; categoria do briefing; CTA "Ver o case completo" → `/projetos#<slug>`.
+  Kai continua "Projeto em finalização" (conferido em 26/11/2026: o site ao vivo ainda mostra marcadores
+  `[INSERIR…]`), sem link ao vivo.
+- MZR Grafix: "Em desenvolvimento" (repositório próprio, não publicado — `CLAUDE.md`/`README.md` do projeto).
+  Recursos como "Em construção"; nenhum link ao vivo nem página de case; CTA "Quero uma loja assim" → Builder
+  com Site. Mídia: a logo oficial branca (`public/brand/logo-horizontal-branco.png` do projeto da MZR,
+  convertida para WebP 720px sem distorção, com área de proteção) no preto da identidade, com legenda dizendo
+  que as telas reais entram quando a loja for publicada. As artes de produto não foram usadas (ainda mostram a
+  marca SM).
+- Upgrade Negócios: status por módulo conferido em `upgrade-negocios/PRODUCT.md` e `docs/estado.md`
+  (24/10/2026). "O painel do Kai Hikari já funciona nesta plataforma" é fato do `PRODUCT.md`. Custos, margens e
+  gestão financeira aparecem como "Planejado".
+- Prospekta: "Em uso interno" (`Prospekta/CLAUDE.md`, `docs/2.0/README.md`). Existe um endereço público do
+  projeto (`*.vercel.app`), mas o cadastro de clientes depende de configuração e a página mostra planos e
+  preços — por isso a Home não linka para ele nem captura a tela.
+- CTAs "Conhecer o …": sem landing page, abrem os detalhes no próprio painel (`aria-expanded`); com `href`
+  preenchido em `platforms.ts`, viram link sem mudar componente.
+- Security Control: só a copy do briefing + 3 capacidades; selo "Tecnologia em implantação"; console de
+  demonstração com rótulo visível "Exemplo · Demonstração com dados fictícios", eventos genéricos e nenhum
+  status de bloqueio. Nada de arquitetura, números de testes ou cenários.
+
+### Motion
+
+- Hero: entrada CSS escalonada + traço do título; mesmo scroll de antes (`useHeroScrollMotion`).
+- Seções: `useRevealScrollMotion` (entrada única) e o novo `useGroupRevealScrollMotion` (um gatilho por bloco
+  grande: cases e painéis — é o ponto de extensão para o ScrollTrigger avançado). Processo:
+  `useProcessScrollMotion` (linha enche com scrub suave via variável CSS + `transform: scale`). FAQ e detalhes
+  das plataformas: altura com grid 0fr → 1fr. Security: varredura e pulso só enquanto a seção está na tela.
+- Nada de pin, nada que prenda a rolagem; `gsap.context().revert()` em todos; reduced motion desliga tudo.
+
+### SEO
+
+- `SITE_TITLE`/`SITE_DESCRIPTION` passam a citar sistemas (o resto da metadata e o JSON-LD continuam iguais).
+  Sem `FAQPage` em dados estruturados (o Google restringe esse resultado; nada a ganhar agora).

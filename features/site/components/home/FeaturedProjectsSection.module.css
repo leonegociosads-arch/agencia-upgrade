@@ -1,0 +1,38 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-16);
+  padding-block: var(--ds-space-24);
+  scroll-margin-top: 72px;
+}
+
+@media (max-width: 640px) {
+  .section {
+    gap: var(--ds-space-12);
+    padding-block: var(--ds-space-16);
+  }
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-6);
+}
+
+.intro {
+  max-width: 820px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(var(--ds-space-16), 8vw, 140px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer {
+  display: flex;
+  justify-content: center;
+}

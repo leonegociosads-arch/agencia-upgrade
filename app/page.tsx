@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import SiteHeader from "@/features/site/components/SiteHeader";
 import SiteFooter from "@/features/site/components/SiteFooter";
 import HeroSection from "@/features/site/components/home/HeroSection";
-import CapabilitiesSection from "@/features/site/components/home/CapabilitiesSection";
-import HowItWorksSection from "@/features/site/components/home/HowItWorksSection";
-import ProjectsTeaserSection from "@/features/site/components/home/ProjectsTeaserSection";
+import NeedsSection from "@/features/site/components/home/NeedsSection";
+import FeaturedProjectsSection from "@/features/site/components/home/FeaturedProjectsSection";
+import DifferentialsSection from "@/features/site/components/home/DifferentialsSection";
+import SecurityControlSection from "@/features/site/components/home/SecurityControlSection";
+import PlatformsSection from "@/features/site/components/home/PlatformsSection";
+import ProcessSection from "@/features/site/components/home/ProcessSection";
 import FaqSection from "@/features/site/components/home/FaqSection";
 import FinalCtaSection from "@/features/site/components/home/FinalCtaSection";
+import { FINAL_CTA_CONTENT } from "@/features/site/data/home/homeContent";
+import { HOME_SECTION_IDS, MAIN_CTA_LABEL } from "@/features/site/data/home/homeLinks";
 import { getOrganizationJsonLd, getWebSiteJsonLd, toJsonLd } from "@/lib/seo/structuredData";
 import styles from "./page.module.css";
 
@@ -18,11 +23,14 @@ export const metadata: Metadata = {
 };
 
 /**
- * Home — UI final (Fase 19, `docs/UI-FINAL.md`). A partir da Fase ScrollTrigger e Storytelling
- * (Etapa 23), cada seção vira um Client Component próprio (`features/site/components/home/`) para
- * poder ter seu próprio hook de motion de scroll (`docs/SCROLL-STORYTELLING.md`) — a Home continua
- * um Server Component (este arquivo), então o HTML inicial sempre chega completo, sem depender de
- * JS para existir (Seção 39 do briefing: SEO/crawlers).
+ * Nova Home (briefing do dono, 26/11/2026 — `docs/DECISIONS.md`, "Nova Home"). Ordem estratégica das
+ * seções 00–10: header → Hero → "O que você quer tirar do papel?" → portfólio → diferenciais →
+ * Security Control → plataformas próprias → processo → perguntas → CTA final → footer.
+ *
+ * Cada seção é um Client Component próprio (`features/site/components/home/`), com o próprio hook de
+ * motion; a copy e os dados vivem em `features/site/data/home/` (separados da apresentação, para a
+ * direção de arte futura trocar composição e motion sem mexer em texto). Esta página continua um
+ * Server Component: o HTML inicial chega completo, sem depender de JS (SEO).
  */
 export default function Home() {
   return (
@@ -35,11 +43,23 @@ export default function Home() {
       <SiteHeader />
       <main id="conteudo" className={styles.main}>
         <HeroSection />
-        <CapabilitiesSection />
-        <HowItWorksSection />
-        <ProjectsTeaserSection />
+        <NeedsSection />
+        <FeaturedProjectsSection />
+        <DifferentialsSection />
+        <SecurityControlSection />
+        <PlatformsSection />
+        <ProcessSection />
         <FaqSection />
-        <FinalCtaSection />
+        <FinalCtaSection
+          variant="home"
+          id={HOME_SECTION_IDS.contact}
+          eyebrow={FINAL_CTA_CONTENT.eyebrow}
+          heading={FINAL_CTA_CONTENT.headline}
+          support={FINAL_CTA_CONTENT.support}
+          ctaLabel={MAIN_CTA_LABEL}
+          note={FINAL_CTA_CONTENT.note}
+          directContact={{ lead: FINAL_CTA_CONTENT.contactLead, cta: FINAL_CTA_CONTENT.contactCta }}
+        />
       </main>
       <SiteFooter />
     </>

@@ -11,9 +11,14 @@ afterEach(() => {
 });
 
 describe("SiteFooter (Fase 19)", () => {
-  it("mostra os links institucionais e o ano corrente", () => {
+  it("mostra marca, colunas (serviços, projetos, plataformas, contato), links legais e o ano corrente", () => {
     render(<SiteFooter />);
-    expect(screen.getByRole("link", { name: "Projetos" })).toBeTruthy();
+    expect(screen.getByText(/Agência criativa e de tecnologia/)).toBeTruthy();
+    for (const title of ["Serviços", "Projetos", "Plataformas", "Contato"]) expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Todos os projetos" }).getAttribute("href")).toBe("/projetos");
+    expect(screen.getByRole("link", { name: "Kai Hikari" }).getAttribute("href")).toBe("/projetos#kai-hikari");
+    expect(screen.getByRole("link", { name: "Upgrade Negócios" }).getAttribute("href")).toBe("/#upgrade-negocios");
+    expect(screen.getByRole("link", { name: "Tráfego pago" }).getAttribute("href")).toBe("/builder?servico=trafego");
     expect(screen.getByRole("link", { name: "Privacidade" })).toBeTruthy();
     expect(screen.getByText(new RegExp(String(new Date().getFullYear())))).toBeTruthy();
   });
@@ -33,6 +38,8 @@ describe("SiteFooter (Fase 19)", () => {
     render(<SiteFooter />);
     expect(screen.queryByRole("list", { name: "Fale com a Upgrade" })).toBeNull();
     expect(document.querySelector('a[href^="https://wa.me"], a[href^="mailto:"], a[href*="instagram.com"]')).toBeNull();
+    // No lugar, o caminho que existe de verdade: o Builder.
+    expect(screen.getByRole("link", { name: "Conte seu projeto pelo Builder" }).getAttribute("href")).toBe("/builder");
   });
 
   it("com canais configurados, lista cada um com ícone + texto, só os que existem", () => {

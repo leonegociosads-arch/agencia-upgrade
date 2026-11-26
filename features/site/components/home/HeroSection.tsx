@@ -3,39 +3,34 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import SectionContainer from "@/features/design-system/components/SectionContainer";
-import Heading from "@/features/design-system/components/Heading";
-import Text from "@/features/design-system/components/Text";
-import Badge from "@/features/design-system/components/Badge";
 import LinkButton from "@/features/design-system/components/LinkButton";
 import { useHeroScrollMotion } from "../../motion/useHeroScrollMotion";
 import { useMagneticHover } from "@/features/design-system/motion/useMagneticHover";
+import { trackEvent } from "@/lib/analytics/trackEvent";
+import { HERO_CONTENT } from "../../data/home/homeContent";
 import styles from "./HeroSection.module.css";
 
-// Client-only + code-split (Fase 3D/WebGL, Seções 43/44/21 do briefing: "WebGL só no client";
-// "Home comum carrega primeiro, 3D depois") — `three` nunca entra no bundle inicial da Home.
-// `.heroGraphicFallback` (abaixo) mantém um fundo simples atrás da área das partículas o tempo
-// todo: se este import falhar, demorar, ou `hasWebGL()` recusar dentro do próprio componente, o
-// fallback já shipado continua exatamente igual (Seção 31: "fallback é obrigatório").
+// Client-only + code-split (Fase 3D/WebGL): `three` nunca entra no bundle inicial da Home. O fundo
+// `.heroGraphicFallback` fica sempre por baixo — se o import falhar, demorar ou o WebGL não existir,
+// a área continua igual (fallback obrigatório).
 //
-// Pedido do usuário (fora da sequência de Etapas numeradas): troca do monograma sólido
-// (`UpgradeLogo3D`, mantido no repositório mas não usado aqui) pela logo oficial recomposta como
-// campo de partículas com magnetismo ao cursor — ver `docs/DECISIONS.md` para o registro completo.
-// Pedido do usuário, rodada seguinte: o recorte diagonal decorativo que antes vivia atrás das
-// partículas (`.heroGraphicFallback`) virou um elemento próprio (`.heroAccentGraphic`), deslocado
-// para a esquerda — a área atrás das partículas ficou só um fundo limpo/escuro, sem o recorte.
+// A logo oficial recomposta como campo de partículas (aprovada pelo dono, otimizada para o celular na
+// auditoria de 09/11/2026) continua sendo a área visual do Hero na nova Home (26/11/2026): é o ponto
+// de extensão natural para a direção de arte futura (WebGL/3D, animações do logo) — ver
+// `docs/DECISIONS.md`, "Nova Home". `UpgradeLogo3D` segue no repositório, sem uso aqui.
 const UpgradeLogoParticles = dynamic(() => import("@/features/design-system/webgl/UpgradeLogoParticles"), { ssr: false });
 
 /**
- * Hero da Home (Fase 19, `docs/UI-FINAL.md`) — conteúdo idêntico ao de antes da Fase ScrollTrigger
- * e Storytelling; o que muda nesta fase é só o motion (`useHeroScrollMotion`), nunca a copy. Fase
- * Microinterações adiciona o efeito magnético no CTA principal (briefing Seção 7/8 — só no CTA
- * mais importante da página, nunca no link secundário "Ver projetos").
+ * Hero da nova Home (briefing do dono, 26/11/2026, Seção 01). Copy em `data/home/homeContent.ts`.
  *
- * Fase 3D/WebGL: o grafismo decorativo (`.heroGraphic`) ganha o monograma "U" em 3D
- * (`UpgradeLogo3D`) por cima do gradiente CSS que já existia. A interação-surpresa que vivia aqui
- * (`useAvoidCursor`, Fase Microinterações — "afastar-se do cursor") foi retirada deste elemento: a
- * peça 3D agora tem sua própria reação (bem mais sutil) ao cursor, e as duas não fazem sentido no
- * mesmo objeto ao mesmo tempo — ver `docs/DECISIONS.md`.
+ * Hierarquia: sobrelinha → título em duas linhas (a segunda, "Merece um Upgrade.", em verde com o
+ * traço desenhado) → subtítulo → CTA principal (Builder, com efeito magnético) + secundário
+ * (portfólio) → microcopy → faixa com as frentes da agência, que faz a passagem para a próxima seção.
+ *
+ * Motion: entrada 100% CSS (não atrasa o H1, que é o LCP da Home — Etapa 30) e o mesmo
+ * comportamento de rolagem de antes (`useHeroScrollMotion`). Reduced motion: tudo parado.
+ *
+ * Analytics: cada CTA dispara UM evento (`home_hero_cta_click`), com o id fixo do botão.
  */
 export default function HeroSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -79,32 +74,37 @@ export default function HeroSection() {
   }, [pointerKind]);
 
   return (
-    <SectionContainer as="section" ref={sectionRef} className={styles.hero}>
-      {/* Copy (registro em `docs/CONTENT-TODO.md`): antes "Estúdio digital de performance" — o nome
-          do site é "Agência Upgrade" e "performance" promete resultado mensurável sem prova. */}
-      <Badge tone="accent" className={styles.badge}>
-        Agência digital
-      </Badge>
-      <Heading variant="display" className={styles.heroTitle}>
-        Um upgrade real na presença digital da sua empresa.
-      </Heading>
-      {/* A headline é a frase de posicionamento da marca e foi mantida; quem responde "o que faz,
-          para quem e o que posso fazer aqui" é este subtítulo (antes: "Sites, tráfego pago e design
-          trabalhando juntos — com um processo claro do primeiro clique ao projeto entregue."). */}
-      <Text size="lg" color="secondary" className={styles.heroSubtitle}>
-        Sites, tráfego pago, design e social media para a sua empresa. Escolha o que precisa,
-        responda poucas perguntas e monte o seu Upgrade.
-      </Text>
+    <SectionContainer as="section" ref={sectionRef} className={styles.hero} aria-labelledby="hero-title">
+      <p className={styles.eyebrow}>{HERO_CONTENT.eyebrow}</p>
+      <h1 id="hero-title" className={styles.heroTitle}>
+        <span className={styles.titleLine}>{HERO_CONTENT.headline}</span>{" "}
+        <span className={styles.titleComplement}>{HERO_CONTENT.headlineComplement}</span>
+      </h1>
+      <p className={styles.heroSubtitle}>{HERO_CONTENT.subheadline}</p>
       <div className={styles.heroActions}>
-        <LinkButton ref={ctaRef} href="/builder" size="lg">
-          Monte seu Upgrade
+        <LinkButton
+          ref={ctaRef}
+          href={HERO_CONTENT.primaryCta.href}
+          size="lg"
+          onClick={() => trackEvent("home_hero_cta_click", { cta: "start_project" })}
+        >
+          {HERO_CONTENT.primaryCta.label}
         </LinkButton>
-        <LinkButton href="/projetos" variant="ghost" size="lg">
-          Ver projetos
+        <LinkButton
+          href={HERO_CONTENT.secondaryCta.href}
+          variant="secondary"
+          size="lg"
+          onClick={() => trackEvent("home_hero_cta_click", { cta: "explore_projects" })}
+        >
+          {HERO_CONTENT.secondaryCta.label}
         </LinkButton>
       </div>
-      <p className={styles.heroNote}>Poucas perguntas · você revisa tudo antes de enviar</p>
-      <div className={styles.heroAccentGraphic} aria-hidden="true" />
+      <p className={styles.heroNote}>{HERO_CONTENT.note}</p>
+      <ul className={styles.capabilities} aria-label="O que a Upgrade faz">
+        {HERO_CONTENT.capabilities.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
       <div className={styles.heroGraphic} aria-hidden="true">
         <div className={styles.heroGraphicFallback} />
         {/* Só aparece em telas de toque (CSS); some quando o efeito vivo já desenhou o 1º quadro. */}

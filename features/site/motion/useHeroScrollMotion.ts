@@ -11,7 +11,7 @@ import styles from "../components/home/HeroSection.module.css";
 /**
  * Motion do Hero (briefing, Seção 4): comportamento de scroll ("o conteúdo abre espaço para a
  * próxima seção conforme rola", "grafismo muda de escala"). A entrada escalonada ao montar
- * (badge → título → subtítulo → CTAs) NÃO vive mais aqui — virou uma animação CSS pura em
+ * (sobrelinha → título → subtítulo → CTAs) NÃO vive mais aqui — virou uma animação CSS pura em
  * `HeroSection.module.css` (Etapa 30 — Performance, Seção 75 do briefing: "preferir CSS quando
  * mais barato que GSAP"). Motivo: o H1 do Hero é o elemento de LCP real da Home (confirmado via
  * Lighthouse), e escondê-lo com `gsap.set(opacity:0)` dentro de um `useEffect` atrasava a pintura
@@ -31,7 +31,14 @@ export function useHeroScrollMotion(sectionRef: RefObject<HTMLElement | null>) {
 
     const ScrollTrigger = getScrollTrigger();
     const query = (value: string) => gsap.utils.toArray<Element>(value, section);
-    const content = [...query(`.${styles.badge}`), ...query(`.${styles.heroTitle}`), ...query(`.${styles.heroSubtitle}`), ...query(`.${styles.heroActions}`), ...query(`.${styles.heroNote}`)];
+    const content = [
+      ...query(`.${styles.eyebrow}`),
+      ...query(`.${styles.heroTitle}`),
+      ...query(`.${styles.heroSubtitle}`),
+      ...query(`.${styles.heroActions}`),
+      ...query(`.${styles.heroNote}`),
+      ...query(`.${styles.capabilities}`),
+    ];
     const graphic = query(`.${styles.heroGraphic}`);
 
     // Scroll: o Hero "abre espaço" para a seção seguinte (Seção 4) — desktop recebe mais

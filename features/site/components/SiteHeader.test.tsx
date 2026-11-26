@@ -6,11 +6,28 @@ import SiteHeader from "./SiteHeader";
 afterEach(cleanup);
 
 describe("SiteHeader (Fase 19)", () => {
-  it("mostra a marca e os links para rotas que realmente existem", () => {
+  it("nova Home: Serviços, Projetos, Soluções, Sobre, Contato e o CTA 'Montar meu Upgrade', só com destinos reais", () => {
     render(<SiteHeader />);
-    expect(screen.getByRole("link", { name: "Início" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Projetos" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Monte seu Upgrade" })).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "Navegação principal" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Serviços", "/#servicos"],
+      ["Projetos", "/projetos"],
+      ["Soluções", "/#solucoes"],
+      ["Sobre", "/#sobre"],
+      ["Contato", "/#contato"],
+    ]);
+    expect(screen.getByRole("link", { name: "Montar meu Upgrade" }).getAttribute("href")).toBe("/builder");
+  });
+
+  it("Esc fecha o menu mobile e devolve o foco ao botão do menu", () => {
+    render(<SiteHeader />);
+    const toggle = screen.getByRole("button", { name: "Abrir menu" });
+    fireEvent.click(toggle);
+    expect(screen.getByRole("navigation", { name: "Navegação principal (mobile)" })).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("navigation", { name: "Navegação principal (mobile)" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Abrir menu" }));
   });
 
   it("TESTE (Fase 19) — o menu mobile começa fechado (sem duplicar os links de navegação)", () => {

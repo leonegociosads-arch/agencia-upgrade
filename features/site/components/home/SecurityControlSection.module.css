@@ -1,0 +1,116 @@
+/* Painel escuro em largura total com grade fina: a única seção "técnica" da Home ganha uma superfície
+ * própria, sem brilho nem gradiente chamativo. */
+.band {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 48px 48px,
+    #05080b;
+  border-bottom: var(--ds-border-width) solid var(--ds-color-border);
+}
+
+/* Fade da grade nas bordas (estático). */
+.band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 60% at 70% 40%, transparent 0%, #05080b 85%);
+  pointer-events: none;
+}
+
+.section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-16);
+  padding-block: var(--ds-space-24);
+  scroll-margin-top: 72px;
+}
+
+@media (max-width: 640px) {
+  .section {
+    gap: var(--ds-space-12);
+    padding-block: var(--ds-space-16);
+  }
+}
+
+.top {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--ds-space-12);
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .top {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--ds-space-16);
+  }
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-6);
+}
+
+.intro {
+  max-width: 620px;
+}
+
+.status {
+  /* Alvo do motion. */
+  display: inline-flex;
+}
+
+.demo {
+  min-width: 0;
+}
+
+.capabilities {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--ds-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .capabilities {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.capability {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-6);
+  border-top: 2px solid var(--ds-color-accent);
+  background: rgba(20, 27, 34, 0.7);
+  border-radius: 0 0 var(--ds-radius-md) var(--ds-radius-md);
+}
+
+.capabilityIcon {
+  display: inline-flex;
+  color: var(--ds-color-accent-text);
+}
+
+.capabilityTitle {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-body-lg);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: var(--ds-line-height-snug);
+  color: var(--ds-color-text-primary);
+}
+
+.capabilityText {
+  margin: 0;
+  font-size: var(--ds-font-size-body-sm);
+  line-height: var(--ds-line-height-relaxed);
+  color: var(--ds-color-text-secondary);
+}

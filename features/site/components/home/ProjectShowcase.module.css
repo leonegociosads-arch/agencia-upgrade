@@ -1,0 +1,222 @@
+/* Linha de case: mídia (7/12) + história (5/12) no computador; mídia primeiro no celular. As linhas
+ * pares invertem os lados (composição alternada pedida no briefing). */
+.showcase {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--ds-space-8);
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .showcase {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: clamp(var(--ds-space-8), 4vw, var(--ds-space-16));
+  }
+
+  .reversed {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
+  .reversed .mediaColumn {
+    order: 2;
+  }
+}
+
+.mediaColumn {
+  min-width: 0;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-4);
+}
+
+/* Número grande e vazado: ritmo editorial sem competir com o nome do case. */
+.index {
+  font-family: var(--ds-font-display);
+  font-size: 2.5rem;
+  font-weight: var(--ds-font-weight-bold);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--ds-color-border-strong);
+}
+
+.category {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-caption);
+  font-weight: var(--ds-font-weight-semibold);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ds-color-accent-text);
+}
+
+.name {
+  margin: calc(var(--ds-space-2) * -1) 0 0;
+  font-family: var(--ds-font-display);
+  font-size: clamp(1.875rem, 1.4rem + 1.6vw, 2.75rem);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ds-color-text-primary);
+}
+
+.story {
+  display: grid;
+  gap: var(--ds-space-4);
+  margin: var(--ds-space-2) 0 0;
+}
+
+.story div {
+  padding-left: var(--ds-space-4);
+  border-left: 2px solid var(--ds-color-border);
+}
+
+.story div:last-child {
+  border-left-color: var(--case-accent, var(--ds-color-accent));
+}
+
+.story dt {
+  margin-bottom: var(--ds-space-1);
+  font-size: var(--ds-font-size-caption);
+  font-weight: var(--ds-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ds-color-text-secondary);
+}
+
+.story dd {
+  margin: 0;
+  font-size: var(--ds-font-size-body);
+  line-height: var(--ds-line-height-relaxed);
+  color: var(--ds-color-text-primary);
+}
+
+.highlights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+.highlightsLabel {
+  margin: 0;
+  font-size: var(--ds-font-size-caption);
+  font-weight: var(--ds-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ds-color-text-secondary);
+}
+
+.highlights ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.highlights li {
+  padding: 6px var(--ds-space-3);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-color-surface);
+  font-size: var(--ds-font-size-caption);
+  font-weight: var(--ds-font-weight-medium);
+  color: var(--ds-color-text-primary);
+}
+
+.cta {
+  margin-top: var(--ds-space-2);
+}
+
+.cta svg {
+  transition: transform var(--ds-duration-normal) var(--ds-easing-emphasized);
+}
+
+.cta:hover svg {
+  transform: translateX(3px);
+}
+
+@media (max-width: 480px) {
+  .cta {
+    width: 100%;
+  }
+}
+
+/* ---------- [PENDENTE — CAPTURA REAL] Prévia de marca (case sem telas publicadas) ---------- */
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  margin: 0;
+}
+
+.brandStage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: var(--ds-border-width) solid var(--ds-color-border-strong);
+  border-radius: var(--ds-radius-lg);
+  background: #000;
+}
+
+/* Faixas diagonais finas (linguagem "inclinada" do manual da marca), só como textura de fundo. */
+.brandStripes {
+  position: absolute;
+  inset: -20%;
+  background: repeating-linear-gradient(115deg, transparent 0 46px, rgba(255, 255, 255, 0.035) 46px 48px);
+  pointer-events: none;
+}
+
+.brandStripes::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 16%;
+  height: 2px;
+  background: var(--case-accent);
+  opacity: 0.7;
+  transform: skewX(-20deg);
+}
+
+/* Área de proteção: a logo nunca passa de ~56% da largura (folga ≥ altura do olho em volta). */
+.brandLogo {
+  position: relative;
+  width: min(56%, 380px);
+  height: auto;
+}
+
+.brandCaption {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-font-size-caption);
+  color: var(--ds-color-text-secondary);
+}
+
+.brandCaptionDot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-color-warning);
+}
+
+/* Alvo do motion da seção (sem estilo próprio). */
+.reveal {
+  min-width: 0;
+}

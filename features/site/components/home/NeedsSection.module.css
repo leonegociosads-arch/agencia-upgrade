@@ -1,0 +1,202 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-12);
+  padding-block: var(--ds-space-24);
+  scroll-margin-top: 72px;
+}
+
+@media (max-width: 640px) {
+  .section {
+    gap: var(--ds-space-8);
+    padding-block: var(--ds-space-16);
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--ds-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.item {
+  display: flex;
+}
+
+/* O card todo é o link. Altura igual na linha (flex), CTA sempre no pé. */
+.card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-6);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-lg);
+  background: linear-gradient(180deg, var(--ds-color-surface) 0%, var(--ds-color-bg-secondary) 100%);
+  color: var(--ds-color-text-primary);
+  text-decoration: none;
+  overflow: hidden;
+  transition:
+    border-color var(--ds-duration-normal) var(--ds-easing-base),
+    transform var(--ds-duration-normal) var(--ds-easing-emphasized);
+}
+
+/* Traço verde no topo que "acende" no hover/foco (scaleX, sem layout). */
+.card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--ds-space-6);
+  right: var(--ds-space-6);
+  height: 2px;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-color-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--ds-duration-slow) var(--ds-easing-emphasized);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    border-color: var(--ds-color-border-strong);
+    transform: translateY(-4px);
+  }
+
+  .card:hover::before {
+    transform: scaleX(1);
+  }
+
+  .card:hover .arrow {
+    transform: translateX(4px);
+  }
+
+  .card:hover .icon {
+    color: var(--ds-color-on-accent);
+    background: var(--ds-color-accent);
+    border-color: var(--ds-color-accent);
+  }
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: 3px;
+}
+
+.card:focus-visible::before {
+  transform: scaleX(1);
+}
+
+/* Feedback de toque (celular): compressão curta + borda verde. */
+.card:active {
+  transform: scale(0.985);
+  border-color: var(--ds-color-accent);
+  transition-duration: var(--ds-duration-instant);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--ds-space-4);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: var(--ds-border-width) solid var(--ds-color-border-strong);
+  border-radius: var(--ds-radius-md);
+  color: var(--ds-color-accent-text);
+  transition:
+    color var(--ds-duration-normal) var(--ds-easing-base),
+    background-color var(--ds-duration-normal) var(--ds-easing-base),
+    border-color var(--ds-duration-normal) var(--ds-easing-base);
+}
+
+.index {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-body-sm);
+  font-weight: var(--ds-font-weight-semibold);
+  letter-spacing: 0.08em;
+  color: var(--ds-color-text-secondary);
+}
+
+.category {
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-caption);
+  font-weight: var(--ds-font-weight-semibold);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ds-color-accent-text);
+}
+
+.title {
+  font-family: var(--ds-font-display);
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: var(--ds-line-height-snug);
+  letter-spacing: -0.01em;
+}
+
+.description {
+  font-size: var(--ds-font-size-body-sm);
+  line-height: var(--ds-line-height-relaxed);
+  color: var(--ds-color-text-secondary);
+}
+
+.hint {
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-left: 2px solid var(--ds-color-accent);
+  border-radius: 0 var(--ds-radius-sm) var(--ds-radius-sm) 0;
+  background: var(--ds-color-accent-soft);
+  font-size: var(--ds-font-size-caption);
+  line-height: var(--ds-line-height-normal);
+  color: var(--ds-color-text-primary);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-height: 44px;
+  margin-top: auto;
+  padding-top: var(--ds-space-4);
+  font-size: var(--ds-font-size-body-sm);
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-text-primary);
+}
+
+.arrow {
+  flex: none;
+  color: var(--ds-color-accent-text);
+  transition: transform var(--ds-duration-normal) var(--ds-easing-emphasized);
+}
+
+.note {
+  margin: calc(var(--ds-space-4) * -1) 0 0;
+  font-size: var(--ds-font-size-body-sm);
+  color: var(--ds-color-text-secondary);
+}
+
+/* Alvo do motion de entrada (o visual vem de `shared/SectionIntro`). */
+.intro {
+  min-width: 0;
+}

@@ -63,7 +63,8 @@
   gap: var(--ds-space-6);
 }
 
-@media (min-width: 768px) {
+/* Nova Home: 5 itens na barra só a partir de 1024px (abaixo disso não cabem com o CTA). */
+@media (min-width: 1024px) {
   .nav {
     display: flex;
   }
@@ -118,15 +119,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  color: var(--ds-color-text-primary);
   background: none;
   border: var(--ds-border-width) solid var(--ds-color-border-strong);
   border-radius: var(--ds-radius-md);
   cursor: pointer;
 }
 
-@media (min-width: 768px) {
+.menuToggle:focus-visible {
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1024px) {
   .menuToggle {
     display: none;
   }
@@ -200,13 +207,16 @@
   }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .mobileMenu {
     display: none;
   }
 }
 
 .mobileLink {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
   padding: var(--ds-space-3) 0;
   font-size: var(--ds-font-size-body);
   color: var(--ds-color-text-primary);
@@ -253,4 +263,21 @@
   transform: none;
   outline: 2px solid var(--ds-color-focus-ring);
   outline-offset: 2px;
+}
+
+/* Celulares estreitos (360px): logo + "Montar meu Upgrade" + menu precisam caber sem cortar o botão
+ * do menu. Só aperta espaços e o recuo do CTA; o alvo de toque continua com 44px de altura. */
+@media (max-width: 400px) {
+  .header {
+    gap: var(--ds-space-2);
+    padding-inline: var(--ds-space-3);
+  }
+
+  .actions {
+    gap: var(--ds-space-2);
+  }
+
+  .cta {
+    padding-inline: var(--ds-space-3);
+  }
 }

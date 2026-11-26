@@ -1,0 +1,182 @@
+.card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--ds-space-8);
+  padding: clamp(var(--ds-space-6), 4vw, var(--ds-space-12));
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: calc(var(--ds-radius-lg) + 8px);
+  background: var(--ds-color-surface);
+  scroll-margin-top: 88px;
+}
+
+@media (min-width: 1024px) {
+  .card {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--ds-space-12);
+    align-items: center;
+  }
+
+  .visualFirst {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  }
+
+  .visualFirst .visual {
+    order: -1;
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+
+.name {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-body-lg);
+  font-weight: var(--ds-font-weight-bold);
+  letter-spacing: 0.02em;
+  color: var(--ds-color-accent-text);
+}
+
+.headline {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--ds-color-text-primary);
+  text-wrap: balance;
+}
+
+.description {
+  margin: 0;
+  font-size: var(--ds-font-size-body);
+  line-height: var(--ds-line-height-relaxed);
+  color: var(--ds-color-text-secondary);
+}
+
+.features {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: var(--ds-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.features li {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-font-size-body-sm);
+  color: var(--ds-color-text-primary);
+}
+
+.features svg {
+  flex: none;
+  color: var(--ds-color-accent-text);
+}
+
+.cta {
+  margin-top: var(--ds-space-2);
+}
+
+/* Botão "Conhecer o …" (abre os detalhes). Mesmo peso visual do botão secundário. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-height: 44px;
+  margin-top: var(--ds-space-2);
+  padding: 0 var(--ds-space-6);
+  border: var(--ds-border-width) solid var(--ds-color-border-strong);
+  border-radius: var(--ds-radius-md);
+  background: transparent;
+  color: var(--ds-color-text-primary);
+  font: inherit;
+  font-weight: var(--ds-font-weight-semibold);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-easing-base),
+    border-color var(--ds-duration-fast) var(--ds-easing-base);
+}
+
+.toggle:hover {
+  background: var(--ds-color-surface-elevated);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.chevron {
+  transition: transform var(--ds-duration-normal) var(--ds-easing-emphasized);
+}
+
+.toggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+/* Abre e fecha suave (altura via grid 0fr → 1fr) e fica fora da leitura quando fechado. */
+.details {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--ds-duration-slow) var(--ds-easing-emphasized),
+    visibility 0s linear var(--ds-duration-slow);
+}
+
+.details[data-open] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--ds-duration-slow) var(--ds-easing-emphasized),
+    visibility 0s linear 0s;
+}
+
+.detailsInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.detailsInner p {
+  margin: 0;
+  padding-left: var(--ds-space-4);
+  border-left: 2px solid var(--ds-color-accent);
+  font-size: var(--ds-font-size-body-sm);
+  line-height: var(--ds-line-height-relaxed);
+  color: var(--ds-color-text-primary);
+}
+
+.detailsInner p:first-child {
+  margin-top: var(--ds-space-2);
+}
+
+.visual {
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .toggle,
+  .cta {
+    width: 100%;
+    justify-content: center;
+  }
+}

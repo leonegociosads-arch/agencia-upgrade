@@ -33,19 +33,23 @@ describe("HeroSection (Fase ScrollTrigger e Storytelling)", () => {
     vi.restoreAllMocks();
   });
 
-  it("renderiza título, subtítulo e os dois CTAs (motion reduzido, padrão do ambiente de teste)", () => {
+  it("renderiza a copy do briefing (26/11/2026): H1 único em duas frases, subtítulo, CTAs e microcopy", () => {
     render(<HeroSection />);
 
-    expect(screen.getByText("Um upgrade real na presença digital da sua empresa.")).not.toBeNull();
-    expect(screen.getByRole("link", { name: "Monte seu Upgrade" })).not.toBeNull();
-    expect(screen.getByRole("link", { name: "Ver projetos" })).not.toBeNull();
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1.textContent).toBe("Sua ideia merece mais do que um site comum. Merece um Upgrade.");
+    expect(screen.getByText("Agência criativa & tecnologia")).not.toBeNull();
+    expect(screen.getByText(/Desenvolvemos sites, lojas virtuais e sistemas personalizados/)).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Começar meu projeto" }).getAttribute("href")).toBe("/builder");
+    expect(screen.getByRole("link", { name: "Explorar projetos" }).getAttribute("href")).toBe("/#projetos");
+    expect(screen.getByText("Conte o que você precisa em poucas etapas. Sem compromisso.")).not.toBeNull();
   });
 
   it("com motion reduzido, o conteúdo nunca fica oculto (Home continua completa sem animação)", () => {
     mockMatchMedia({ "(prefers-reduced-motion: reduce)": true });
     render(<HeroSection />);
 
-    const title = screen.getByText("Um upgrade real na presença digital da sua empresa.");
+    const title = screen.getByRole("heading", { level: 1 });
     expect(title.style.opacity).not.toBe("0");
   });
 
@@ -57,7 +61,7 @@ describe("HeroSection (Fase ScrollTrigger e Storytelling)", () => {
     });
     const { unmount } = render(<HeroSection />);
 
-    expect(screen.getByText("Um upgrade real na presença digital da sua empresa.")).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).not.toBeNull();
     expect(() => unmount()).not.toThrow();
   });
 

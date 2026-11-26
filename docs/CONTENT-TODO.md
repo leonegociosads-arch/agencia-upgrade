@@ -10,7 +10,8 @@
 ## 1. Como identificar pendências no código
 
 - `[FUTURO CASE …]`, `[FUTURO MOCKUP …]` — comentários nos componentes que dizem onde entra a prova ou a
-  imagem real (`ProjectsTeaserSection.tsx`, `HowItWorksSection.tsx`, `app/projetos/page.tsx`).
+  imagem real (`app/projetos/page.tsx`). Na nova Home (26/11/2026): `[PENDENTE — CAPTURA REAL]` em
+  `ProjectShowcase.tsx` (MZR Grafix), `PlatformsSection.tsx` e `features/site/data/home/homeProjects.ts`.
 - `[PENDENTE — WHATSAPP OFICIAL]`, `[PENDENTE — PRAZO E WHATSAPP]` — pontos que só aparecem quando a Upgrade
   preencher a configuração (`lib/contact/siteContact.ts`).
 - Variáveis de ambiente de contato (documentadas em `.env.example`, **vazias de propósito**). Todas são
@@ -39,7 +40,8 @@ ou produzir. Formato recomendado para imagens: **WebP ou AVIF** (com PNG de rese
 versão para desktop e para mobile quando a proporção muda.
 
 ### IMAGEM NECESSÁRIA — Como funciona: demonstração do Builder
-- **Seção:** Home → "Como funciona".
+- **Seção:** Home → "Como funciona" (na nova Home de 26/11/2026, o lugar natural é ao lado do processo
+  "Da primeira conversa ao seu projeto no ar.", `#como-funciona`).
 - **Tipo:** vídeo curto em loop (MP4/WebM, 8–15 s, sem áudio) **ou** 2–3 capturas reais do Builder.
 - **Objetivo:** mostrar, em segundos, que o visitante monta o próprio Upgrade (diferencial do site).
 - **Conteúdo ideal:** captura real da tela "Escolha o seu Upgrade" e do resumo "Seu Upgrade está quase
@@ -216,3 +218,49 @@ Nada abaixo foi inventado nem publicado vazio. Cada item só entra no site quand
   corrigir a menção à hospedagem (Vercel × Hostinger). Nesta rodada só entrou uma correção técnica que não
   depende dessa decisão: `/privacidade` e `/projetos` passaram a ter título e descrição próprios ao serem
   compartilhados (antes herdavam os da Home). O texto da página não mudou.
+
+---
+
+## 9. Nova Home (26/11/2026) — o que ainda depende de material ou decisão
+
+Nada abaixo foi inventado. Onde falta material, a Home mostra um placeholder identificado (no código e na
+tela) ou simplesmente não mostra o recurso.
+
+### Contato (prioridade alta)
+- **Canal oficial** (`NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_INSTAGRAM` ou `NEXT_PUBLIC_CONTACT_EMAIL`).
+  Sem ele, o "Prefere conversar diretamente? Fale com a Upgrade." do CTA final **não aparece**, e a coluna
+  Contato do rodapé leva ao Builder. Observação: o rodapé do site do Kai Hikari já cita o Instagram
+  `@agenciaupgrade.ofc` — se esse for o perfil oficial, basta preencher `NEXT_PUBLIC_INSTAGRAM` (não foi
+  preenchido aqui porque o dado tem de vir de você).
+
+### Capturas e vídeos
+- **[PENDENTE — CAPTURA REAL] MZR Grafix** (portfólio da Home). Hoje: logo oficial branca sobre preto, com a
+  legenda "As telas reais da loja entram aqui quando ela for publicada." Quando a loja for publicada: captura
+  do catálogo (computador, 1600×1000) e de um produto (celular, 600×1298), em
+  `public/assets/projects/mzr-grafix/`, e trocar `media` em `features/site/data/home/homeProjects.ts` para
+  `kind: "capture"`. Pedir também o vetor (SVG) da logo à SM Design, se quiser a marca maior.
+- **[PENDENTE — CAPTURA REAL] Upgrade Negócios** (plataformas). Hoje o visual é o mapa de módulos com status
+  (não é uma captura). Ideal: 1–2 capturas reais do painel (pedidos, cardápio), sem dados de cliente, 16:10.
+- **[PENDENTE — CAPTURA REAL] Prospekta** (plataformas). Hoje: exemplo ilustrativo rotulado, com empresas
+  fictícias. Ideal: captura real da busca e de um lead, sem dados reais de empresas, 16:10.
+- **Security Control:** a visualização é uma demonstração rotulada. Uma captura real do painel só faz
+  sentido depois da implantação, e sem eventos reais visíveis.
+- **Vídeos dos cases** (SM Design e Kai Hikari): continuam pendentes (seção 2); a Home usa as mesmas capturas.
+
+### Links e páginas futuras (destinos provisórios hoje)
+- Menu "Serviços", "Soluções", "Sobre" e "Contato" apontam para seções da Home. Quando existirem landing pages
+  (sites, e-commerce, sistemas, tráfego, design e social media, Upgrade Negócios, Prospekta, cases), troque os
+  destinos em `features/site/data/home/homeLinks.ts` / `platforms.ts` (campo `href`).
+- "Conhecer o Upgrade Negócios" e "Conhecer o Prospekta" abrem os detalhes no próprio painel até as páginas
+  existirem.
+- Kai Hikari: continua "Projeto em finalização" (9 marcadores `[INSERIR…]` ainda no ar em 26/11/2026).
+
+### Decisões suas
+- **Caminho "Sistemas Personalizados" no Builder** — proposta pronta em `docs/DECISIONS.md` ("Nova Home"),
+  não implementada: precisa da arte da 4ª carta do seletor e do seu ok para o seletor com 4 opções.
+- **Status das plataformas:** conferidos na documentação de cada projeto (Upgrade Negócios em 24/10/2026).
+  Se algo mudou (ex.: estoque ligado num cliente, agendamento com cliente real), atualize
+  `features/site/data/home/platforms.ts`.
+- **Microcopy proposta** (não veio no briefing; confirme ou troque em `homeContent.ts`): faixa de frentes do
+  Hero; "Cada caminho abre o Builder da Upgrade já na área certa…"; a dica do card de sistemas; os exemplos
+  "Na prática" dos diferenciais; a descrição curta do rodapé; os textos "Situação atual" das plataformas.

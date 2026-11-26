@@ -43,45 +43,196 @@
   }
 }
 
-.badge,
+.eyebrow,
 .heroTitle,
 .heroSubtitle,
 .heroActions,
-.heroNote {
-  animation: heroReveal var(--ds-duration-slow) var(--ds-easing-emphasized) both;
+.heroNote,
+.capabilities {
+  animation: heroReveal var(--ds-duration-scene) var(--ds-easing-emphasized) both;
 }
 
-/* `.badge` não tem outras regras próprias — existe só para dar um seletor estável ao motion
- * (`useHeroScrollMotion.ts`), já que o visual vem inteiro do componente `Badge`. */
-.badge {
+/* Nova Home (26/11/2026): a sobrelinha substitui o selo "Agência digital". Mesmo desenho da
+ * sobrelinha das outras seções (`shared/SectionIntro.module.css`), com o traço verde à esquerda. */
+.eyebrow {
   display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-caption);
+  font-weight: var(--ds-font-weight-semibold);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ds-color-accent-text);
 }
 
+.eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  border-radius: var(--ds-radius-full);
+  background: currentColor;
+}
+
+/* Título editorial: maior que o `display` do Design System (só aqui, no H1 da Home), tracking
+ * negativo e quebra equilibrada. Duas linhas semânticas num único H1 (bom para SEO e leitor de tela). */
 .heroTitle {
-  max-width: 18ch;
+  max-width: 20ch;
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: clamp(2.375rem, 1.4rem + 2.9vw, 3.75rem);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  color: var(--ds-color-text-primary);
+  text-wrap: balance;
   animation-delay: var(--ds-stagger-md);
 }
 
+.titleLine {
+  display: block;
+}
+
+/* "Merece um Upgrade.": verde da marca + traço desenhado embaixo (só `transform`, uma vez). */
+.titleComplement {
+  position: relative;
+  display: inline-block;
+  margin-top: 0.12em;
+  color: var(--ds-color-accent-text);
+}
+
+.titleComplement::after {
+  content: "";
+  position: absolute;
+  left: 0.02em;
+  right: 0.1em;
+  bottom: -0.06em;
+  height: 0.07em;
+  min-height: 3px;
+  border-radius: var(--ds-radius-full);
+  background: currentColor;
+  transform-origin: left center;
+  animation: heroUnderline 720ms var(--ds-easing-emphasized) both;
+  animation-delay: 520ms;
+}
+
+@keyframes heroUnderline {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .heroSubtitle {
-  max-width: 52ch;
+  max-width: 54ch;
+  margin: var(--ds-space-2) 0 0;
+  font-size: var(--ds-font-size-body-lg);
+  line-height: var(--ds-line-height-relaxed);
+  color: var(--ds-color-text-secondary);
+  text-wrap: pretty;
   animation-delay: calc(var(--ds-stagger-md) + var(--ds-stagger-sm));
 }
 
 .heroActions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ds-space-4);
+  gap: var(--ds-space-3);
   margin-top: var(--ds-space-4);
-  animation-delay: calc(var(--ds-stagger-md) + var(--ds-stagger-sm) + var(--ds-stagger-sm));
+  animation-delay: calc(var(--ds-stagger-md) + var(--ds-stagger-sm) * 2);
 }
 
-/* Microcopy abaixo dos CTAs: diz o que esperar antes do clique (só fatos do fluxo real — poucas
- * perguntas, resumo revisável antes de enviar). Mesma entrada em cascata do restante do hero. */
+/* Celular: CTAs em coluna, largura total (alvo de toque grande, nenhum botão cortado em 360px). */
+@media (max-width: 480px) {
+  .heroActions {
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .heroActions > * {
+    width: 100%;
+  }
+}
+
+/* Microcopy abaixo dos CTAs: diz o que esperar antes do clique (fatos do fluxo real). */
 .heroNote {
-  margin: calc(var(--ds-space-2) * -1) 0 0;
+  margin: 0;
   font-size: var(--ds-font-size-body-sm);
   color: var(--ds-color-text-secondary);
   animation-delay: calc(var(--ds-stagger-md) + var(--ds-stagger-sm) * 3);
+}
+
+/* Faixa com as frentes da agência: fecha o Hero e faz a passagem para "O que você quer tirar do
+ * papel?". Texto real (não decorativo): uma lista, separada por pontos verdes. */
+.capabilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  align-self: stretch;
+  margin: var(--ds-space-12) 0 0;
+  padding: var(--ds-space-6) 0 0;
+  list-style: none;
+  border-top: var(--ds-border-width) solid var(--ds-color-border);
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-body-sm);
+  font-weight: var(--ds-font-weight-medium);
+  letter-spacing: 0.02em;
+  color: var(--ds-color-text-secondary);
+  animation-delay: calc(var(--ds-stagger-md) + var(--ds-stagger-sm) * 4);
+}
+
+.capabilities li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-4);
+}
+
+.capabilities li + li::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-color-accent);
+}
+
+@media (max-width: 640px) {
+  .capabilities {
+    margin-top: var(--ds-space-8);
+    padding-top: var(--ds-space-4);
+    font-size: var(--ds-font-size-caption);
+  }
+}
+
+/* Primeira dobra no computador: o Hero ocupa a tela (sem passar de 860px), com o texto centralizado
+ * na altura — a logo em partículas (absoluta, à direita) já é centralizada pelo mesmo eixo. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .hero {
+    min-height: min(860px, calc(100svh - 72px));
+    justify-content: center;
+    padding-block: var(--ds-space-16) var(--ds-space-8);
+  }
+
+  /* A coluna de texto nunca entra na área da logo (mesma conta do `--hero-graphic-size` abaixo). Um
+   * pouco de sobreposição com a borda do envelope é permitido: o "U" ocupa só o miolo dele. */
+  .heroTitle,
+  .heroSubtitle,
+  .capabilities {
+    max-width: min(var(--hero-text-max), calc(100% - clamp(420px, 46vw, 620px) + 120px));
+  }
+
+  .heroTitle {
+    --hero-text-max: 100%;
+  }
+
+  .heroSubtitle {
+    --hero-text-max: 54ch;
+  }
+
+  .capabilities {
+    --hero-text-max: 100%;
+  }
 }
 
 /* Grafismo (Fase 19, Seção 22): um recorte diagonal + um bloco geométrico, verde só como acento
@@ -209,6 +360,9 @@
  * rodada anterior deixou de fazer sentido agora que o elemento não fica mais atrás das partículas).
  * `z-index`/`pointer-events` seguem o mesmo padrão de `.heroGraphic`: puramente decorativo, nunca
  * intercepta clique nem compete com o texto. */
+/* Nova Home (26/11/2026): FORA do JSX — com a coluna de texto mais alta (título em duas frases + faixa
+ * de frentes), o recorte ficava atrás do microcopy e da faixa, disputando leitura. A regra fica aqui
+ * para a direção de arte futura decidir se volta (basta recolocar o `<div>` no `HeroSection`). */
 .heroAccentGraphic {
   position: absolute;
   bottom: -18%;

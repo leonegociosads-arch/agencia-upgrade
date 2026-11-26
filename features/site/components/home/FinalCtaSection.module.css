@@ -58,3 +58,133 @@
   display: block;
   max-width: 46ch;
 }
+
+/* Grupo do CTA (botão + microcopy + contato direto), alvo único do motion de revelação. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+
+/* ---------- Nova Home (variant="home") ---------- */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-caption);
+  font-weight: var(--ds-font-weight-semibold);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ds-color-accent-text);
+}
+
+.home {
+  gap: var(--ds-space-6);
+  /* Borda do painel alinhada às bordas do conteúdo das outras seções (container − gutter). */
+  width: calc(100% - 2 * var(--ds-space-4));
+  max-width: calc(var(--ds-container-max-width) - 2 * var(--ds-space-12));
+  margin: var(--ds-space-8) auto var(--ds-space-16);
+  padding-block: clamp(var(--ds-space-16), 9vw, 128px);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: calc(var(--ds-radius-lg) + 12px);
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 0%, var(--ds-color-accent-soft) 0%, transparent 70%),
+    var(--ds-color-bg-secondary);
+  isolation: isolate;
+  scroll-margin-top: 88px;
+}
+
+/* Dentro do painel, o brilho fica atrás do texto mas dentro da moldura. */
+.home .finalGraphic {
+  z-index: -1;
+  bottom: -30%;
+  left: -12%;
+}
+
+.home .heading {
+  max-width: 18ch;
+  font-size: clamp(2rem, 1.3rem + 3vw, 3.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.home .support {
+  max-width: 52ch;
+  font-size: var(--ds-font-size-body-lg);
+}
+
+.home .actions {
+  margin-top: var(--ds-space-4);
+}
+
+@media (min-width: 768px) {
+  .home {
+    width: calc(100% - 2 * var(--ds-space-8));
+  }
+}
+
+@media (min-width: 1024px) {
+  .home {
+    width: calc(100% - 2 * var(--ds-space-12));
+  }
+}
+
+@media (max-width: 640px) {
+  .home {
+    padding-inline: var(--ds-space-4);
+  }
+
+  .home .support {
+    font-size: var(--ds-font-size-body);
+  }
+}
+
+.note {
+  margin: 0;
+  font-size: var(--ds-font-size-body-sm);
+  color: var(--ds-color-text-secondary);
+}
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-1) var(--ds-space-2);
+  margin: var(--ds-space-4) 0 0;
+  font-size: var(--ds-font-size-body-sm);
+  color: var(--ds-color-text-secondary);
+}
+
+.contactLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-height: 44px;
+  padding: 0 var(--ds-space-2);
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--ds-color-accent);
+  text-underline-offset: 4px;
+  transition: color var(--ds-duration-fast) var(--ds-easing-base);
+}
+
+.contactLink:hover {
+  color: var(--ds-color-accent-text);
+}
+
+.contactLink:focus-visible {
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--ds-radius-sm);
+}
+
+.contactIcon {
+  flex: none;
+  color: var(--ds-color-accent);
+}

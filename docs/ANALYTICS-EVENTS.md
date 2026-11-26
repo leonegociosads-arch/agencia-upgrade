@@ -19,6 +19,31 @@
 | `lead_submit_failed` | Envio falha (validação ou persistência) | `errorCategory` (`validation`\|`persistence`\|`unknown`) | Diagnosticar falhas do funil | GA4, Interno | `analytics` | Não |
 | `whatsapp_clicked` | Preparado — sem ponto de disparo real ainda (ver `docs/ANALYTICS.md`, Seção 4) | — | Reservado para um futuro CTA público de WhatsApp | GA4, Interno | `analytics` | Não |
 
+## Eventos da nova Home (26/11/2026)
+
+Categoria `engagement`. Regra: **um clique = um evento** (nunca dois nomes para o mesmo clique).
+Propriedades só com ids fixos (validados por `z.enum` estrito no servidor); nada de dado pessoal.
+Vão para GA4 e Interno com `analytics`; o Meta Pixel ignora todos (só envia `lead_submitted`).
+Nenhuma migração: `analytics_events.event_name` é texto livre.
+
+| Evento | Momento | Propriedades | Onde |
+|---|---|---|---|
+| `home_hero_cta_click` | Clique num CTA do Hero | `cta`: `start_project` \| `explore_projects` | `HeroSection` |
+| `home_service_select` | Clique num card de "O que você quer tirar do papel?" | `path`: `site` \| `sistemas` \| `trafego` \| `design` | `NeedsSection` |
+| `home_portfolio_click` | CTA de um case ou "Ver todos os projetos" | `project`: `sm-design` \| `kai-hikari` \| `mzr-grafix` \| `all` | `FeaturedProjectsSection` / `ProjectShowcase` |
+| `home_platform_click` | Abrir "Conhecer o …" de uma plataforma (fechar não conta) | `platform`: `upgrade-negocios` \| `prospekta` | `PlatformCard` |
+| `home_security_view` | A seção do Security Control entra de verdade na tela (≤ 1 vez por carregamento) | — | `SecurityControlSection` |
+| `home_builder_start` | Entradas no Builder sem evento próprio: CTA do cabeçalho (só na Home) e CTA do processo | `source`: `header` \| `process` | `SiteHeader`, `ProcessSection` |
+| `home_whatsapp_click` | "Fale com a Upgrade." do CTA final quando o canal é o WhatsApp | — | `FinalCtaSection` (variante Home) |
+| `home_final_cta_click` | "Montar meu Upgrade" do CTA final, ou o contato direto por outro canal | `cta`: `builder` \| `contact` | `FinalCtaSection` (variante Home) |
+
+- **Início, conclusão e abandono do Builder** já eram medidos pelo funil (`builder_started`,
+  `service_completed`, `lead_submitted`, e o abandono pela ausência dos marcos seguintes na mesma
+  sessão). A pré-seleção por card (`/builder?servico=…`) dispara o mesmo `service_selected` do clique
+  no card do Builder, uma vez.
+- `whatsapp_clicked` (funil) continua sem disparo: o clique público de WhatsApp da Home usa o evento
+  próprio da Home, para não misturar com o funil do Builder.
+
 ## Notas de leitura
 
 - **Provider(s)**: todos os eventos vão para GA4 e para o provider Interno quando `analytics` está

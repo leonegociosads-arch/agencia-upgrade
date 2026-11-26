@@ -1,0 +1,160 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-12);
+  padding-block: var(--ds-space-24);
+  scroll-margin-top: 72px;
+}
+
+@media (max-width: 640px) {
+  .section {
+    gap: var(--ds-space-8);
+    padding-block: var(--ds-space-16);
+  }
+}
+
+/* ---------- Linha do tempo: vertical (celular) ---------- */
+.timeline {
+  position: relative;
+}
+
+/* Trilho + linha que enche. `--process-progress` (0 → 1) vem do scroll (GSAP); sem JS ou com
+ * movimento reduzido, a linha fica cheia (valor padrão 1). */
+.rail {
+  position: absolute;
+  top: 20px;
+  bottom: 20px;
+  left: 19px;
+  width: 2px;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-color-border);
+}
+
+.fill {
+  --process-progress: 1;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ds-color-accent);
+  transform: scaleY(var(--process-progress));
+  transform-origin: top center;
+}
+
+.steps {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  grid-template-areas:
+    "marker title"
+    "marker text";
+  column-gap: var(--ds-space-4);
+  row-gap: var(--ds-space-1);
+}
+
+.marker {
+  grid-area: marker;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--ds-color-accent);
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-color-bg);
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-caption);
+  font-weight: var(--ds-font-weight-bold);
+  color: var(--ds-color-text-primary);
+}
+
+.title {
+  grid-area: title;
+  align-self: center;
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-body-lg);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: var(--ds-line-height-snug);
+  color: var(--ds-color-text-primary);
+}
+
+.text {
+  grid-area: text;
+  margin: 0;
+  font-size: var(--ds-font-size-body-sm);
+  line-height: var(--ds-line-height-relaxed);
+  color: var(--ds-color-text-secondary);
+}
+
+/* ---------- Horizontal (a partir de 1024px) ---------- */
+@media (min-width: 1024px) {
+  .rail {
+    top: 19px;
+    bottom: auto;
+    left: 20px;
+    right: calc(20% - 20px);
+    width: auto;
+    height: 2px;
+  }
+
+  .fill {
+    transform: scaleX(var(--process-progress));
+    transform-origin: left center;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--ds-space-6);
+  }
+
+  .step {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "marker"
+      "title"
+      "text";
+    row-gap: var(--ds-space-3);
+  }
+
+  .marker {
+    margin-bottom: var(--ds-space-2);
+  }
+
+  .title {
+    align-self: start;
+  }
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.footer svg {
+  transition: transform var(--ds-duration-normal) var(--ds-easing-emphasized);
+}
+
+.footer a:hover svg {
+  transform: translateX(3px);
+}
+
+@media (max-width: 480px) {
+  .footer a {
+    width: 100%;
+  }
+}
+
+/* Alvo do motion de entrada (o visual vem de `shared/SectionIntro`). */
+.intro {
+  min-width: 0;
+}

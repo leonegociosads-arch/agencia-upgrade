@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import LinkButton from "@/features/design-system/components/LinkButton";
 import SoundToggle from "@/features/design-system/components/SoundToggle";
 import { useMagneticHover } from "@/features/design-system/motion/useMagneticHover";
 import { useScrolled } from "@/features/design-system/motion/useScrolled";
 import { useScrollLock } from "@/features/design-system/motion/useScrollLock";
 import { cx } from "@/features/design-system/utils/cx";
+import { trackEvent } from "@/lib/analytics/trackEvent";
+import { BUILDER_PATH, MAIN_CTA_LABEL, PRIMARY_NAV, PRIVACY_PATH } from "../data/home/homeLinks";
 import styles from "./SiteHeader.module.css";
 
 /**
@@ -22,16 +25,36 @@ import styles from "./SiteHeader.module.css";
  * links de navegação simplesmente desapareciam abaixo de 768px, sem nenhuma forma de alcançá-los
  * a não ser rolar até o footer. `"use client"` só por causa deste estado local de aberto/fechado.
  *
- * Só linka para rotas e âncoras que realmente existem hoje (`/`, `/#como-funciona`, `/projetos`) — nunca um item de menu morto
- * (ex.: "Sobre", que não tem página própria ainda).
+ * Nova Home (26/11/2026, Seção 00 do briefing): Serviços · Projetos · Soluções · Sobre · Contato +
+ * "Montar meu Upgrade". Itens em `data/home/homeLinks.ts` (`PRIMARY_NAV`): `/projetos` é página real;
+ * os outros são âncoras de seções que EXISTEM na Home (`/#servicos` etc.), destino provisório até
+ * existirem páginas próprias — nunca um item de menu morto. Os links começam com `/` para funcionar
+ * também a partir de `/projetos`, `/privacidade` e da página 404.
+ *
+ * Os 5 links aparecem na barra a partir de 1024px; abaixo disso, ficam no menu (botão com
+ * `aria-expanded`, Esc fecha e devolve o foco ao botão).
  */
 export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
   const scrolled = useScrolled();
   const ctaRef = useMagneticHover<HTMLAnchorElement>();
   // Menu mobile é um dropdown sobre o conteúdo (Seção 29 do briefing: "menu aberto não pode
   // deixar página rolando atrás") — sem isso, um scroll por trás dele continuava rolando a Home.
   useScrollLock(menuOpen);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  // Esc fecha o menu e devolve o foco ao botão que o abriu (teclado e leitor de tela).
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
 
   return (
     <header className={cx(styles.header, scrolled && styles.headerScrolled)}>
@@ -53,25 +76,29 @@ export default function SiteHeader() {
       </Link>
 
       <nav className={styles.nav} aria-label="Navegação principal">
-        <Link href="/" className={styles.navLink}>
-          Início
-        </Link>
-        <Link href="/#como-funciona" className={styles.navLink}>
-          Como funciona
-        </Link>
-        <Link href="/projetos" className={styles.navLink}>
-          Projetos
-        </Link>
+        {PRIMARY_NAV.map((item) => (
+          <Link key={item.href} href={item.href} className={styles.navLink}>
+            {item.label}
+          </Link>
+        ))}
       </nav>
 
       <div className={styles.actions}>
         <SoundToggle className={styles.soundToggle} />
 
-        <LinkButton ref={ctaRef} href="/builder" size="sm" className={styles.cta}>
-          Monte seu Upgrade
+        <LinkButton
+          ref={ctaRef}
+          href={BUILDER_PATH}
+          size="sm"
+          className={styles.cta}
+          // Evento só na Home (o cabeçalho é compartilhado; nas outras páginas não é "entrada pela Home").
+          onClick={pathname === "/" ? () => trackEvent("home_builder_start", { source: "header" }) : undefined}
+        >
+          {MAIN_CTA_LABEL}
         </LinkButton>
 
         <button
+          ref={menuButtonRef}
           type="button"
           className={styles.menuToggle}
           aria-expanded={menuOpen}
@@ -85,16 +112,12 @@ export default function SiteHeader() {
 
       {menuOpen && (
         <nav id="site-mobile-menu" className={styles.mobileMenu} aria-label="Navegação principal (mobile)">
-          <Link href="/" className={styles.mobileLink} onClick={() => setMenuOpen(false)}>
-            Início
-          </Link>
-          <Link href="/#como-funciona" className={styles.mobileLink} onClick={() => setMenuOpen(false)}>
-            Como funciona
-          </Link>
-          <Link href="/projetos" className={styles.mobileLink} onClick={() => setMenuOpen(false)}>
-            Projetos
-          </Link>
-          <Link href="/privacidade" className={styles.mobileLink} onClick={() => setMenuOpen(false)}>
+          {PRIMARY_NAV.map((item) => (
+            <Link key={item.href} href={item.href} className={styles.mobileLink} onClick={() => setMenuOpen(false)}>
+              {item.label}
+            </Link>
+          ))}
+          <Link href={PRIVACY_PATH} className={styles.mobileLink} onClick={() => setMenuOpen(false)}>
             Privacidade
           </Link>
           <div className={styles.mobileSoundRow}>

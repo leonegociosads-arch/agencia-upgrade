@@ -1,18 +1,15 @@
 .footer {
   position: relative;
   margin-top: auto;
-  padding: var(--ds-space-8) var(--ds-space-4) var(--ds-space-6);
+  padding: var(--ds-space-16) var(--ds-space-4) var(--ds-space-6);
   border-top: var(--ds-border-width) solid var(--ds-color-border);
   display: flex;
   flex-direction: column;
-  gap: var(--ds-space-4);
+  gap: var(--ds-space-12);
 }
 
-/* Etapa 36 (Award-Level, Seção 66/67/30 do briefing: "final da Home deve parecer intencional",
- * "continuidade visual" reaproveitando o verde da marca). Um traço de 2px na cor de destaque,
- * centralizado e curto — não uma borda colorida inteira (isso pareceria um erro de CSS, não uma
- * escolha), só o suficiente para a última coisa que a página mostra carregar a marca, não só uma
- * linha cinza genérica de "fim da página". `aria-hidden`: puramente decorativo. */
+/* Etapa 36 (Award-Level): traço verde curto e centralizado no topo — a última coisa que a página
+ * mostra carrega a marca. Decorativo. */
 .footer::before {
   content: "";
   position: absolute;
@@ -27,55 +24,132 @@
 
 @media (min-width: 768px) {
   .footer {
-    padding: var(--ds-space-8) var(--ds-space-8) var(--ds-space-6);
+    padding: var(--ds-space-16) var(--ds-space-8) var(--ds-space-6);
   }
 }
 
-.row {
+.top {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--ds-space-12);
+  width: 100%;
+  max-width: var(--ds-container-max-width);
+  margin-inline: auto;
+}
+
+@media (min-width: 1024px) {
+  .top {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: var(--ds-space-16);
+  }
+}
+
+.brandBlock {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--ds-space-4);
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
   font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-body-lg);
   font-weight: var(--ds-font-weight-bold);
+  color: var(--ds-color-text-primary);
+  text-decoration: none;
+}
+
+.brandMark {
+  height: 26px;
+  width: auto;
+}
+
+.description {
+  max-width: 36ch;
+  margin: 0;
+  font-size: var(--ds-font-size-body-sm);
+  line-height: var(--ds-line-height-relaxed);
+  color: var(--ds-color-text-secondary);
+}
+
+.builderLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.builderLink:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid var(--ds-color-focus-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-8) var(--ds-space-6);
+}
+
+@media (min-width: 768px) {
+  .columns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  min-width: 0;
+}
+
+.columnTitle {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-caption);
+  font-weight: var(--ds-font-weight-semibold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--ds-color-text-primary);
 }
 
-.links {
+.columnList {
   display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--ds-space-6);
-  row-gap: var(--ds-space-1);
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* Sublinhado animado (briefing Microinterações, Seção 27/28) — mesma técnica de
- * `SiteHeader.module.css` (`.navLink`), reaproveitada aqui em vez de inventar uma segunda
- * variação (Seção 59: "não inventar uma linguagem nova por seção"). */
+/* Sublinhado animado (mesma técnica de `SiteHeader.module.css`, `.navLink`). Também vale para o
+ * `<button>` de preferências de privacidade (reset de botão inofensivo para os `<a>`). */
 .link {
   position: relative;
-  /* Reset de `<button>` (o link "Preferências de privacidade" é um botão — Fase LGPD, Seção 49
-   * do briefing: não navega, então nunca é um `<a>`/`Link`) — inofensivo para os `<a>` reais desta
-   * mesma classe, que já não têm nenhuma dessas propriedades por padrão. */
   background: none;
   border: none;
   font: inherit;
   cursor: pointer;
   font-size: var(--ds-font-size-body-sm);
+  text-align: left;
   color: var(--ds-color-text-secondary);
   background-image: linear-gradient(var(--ds-color-text-primary), var(--ds-color-text-primary));
   background-repeat: no-repeat;
-  background-position: left bottom -2px;
+  background-position: left bottom 6px;
   background-size: 0% 1px;
-  /* Alvo de toque mínimo de 24px de altura (WCAG 2.5.8) sem mudar o visual: o texto continua no
-   * mesmo lugar, só a área clicável cresce. */
+  /* Alvo de toque confortável (≥ 32px de altura; WCAG 2.5.8 pede 24px) sem mudar o visual. */
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
-  padding-block: 2px;
+  min-height: 32px;
+  padding: 0;
   transition:
     color var(--ds-duration-fast) var(--ds-easing-base),
     background-size var(--ds-duration-normal) var(--ds-easing-emphasized);
@@ -87,17 +161,6 @@
   background-size: 100% 1px;
 }
 
-/* Contatos REAIS configurados (ícone + texto, uma linha só) — não existe quando nenhum canal foi
- * configurado. */
-.contacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ds-space-2) var(--ds-space-6);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
 .contact {
   display: inline-flex;
   align-items: center;
@@ -106,6 +169,7 @@
   font-size: var(--ds-font-size-body-sm);
   color: var(--ds-color-text-secondary);
   text-decoration: none;
+  overflow-wrap: anywhere;
   transition: color var(--ds-duration-fast) var(--ds-easing-base);
 }
 
@@ -126,8 +190,28 @@
   border-radius: 2px;
 }
 
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3) var(--ds-space-6);
+  width: 100%;
+  max-width: var(--ds-container-max-width);
+  margin-inline: auto;
+  padding-top: var(--ds-space-6);
+  border-top: var(--ds-border-width) solid var(--ds-color-border);
+}
+
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--ds-space-6);
+}
+
 /* Contraste: `--ds-color-text-disabled` dava 3,54:1 (abaixo do mínimo de 4,5:1 para texto). */
 .copy {
+  margin: 0;
   font-size: var(--ds-font-size-caption);
   color: var(--ds-color-text-secondary);
 }

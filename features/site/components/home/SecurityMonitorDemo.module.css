@@ -1,0 +1,229 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  margin: 0;
+}
+
+/* Rótulo SEMPRE visível acima do console: o que está ali é exemplo. */
+.caption {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-font-size-caption);
+  color: var(--ds-color-text-secondary);
+}
+
+.captionTag {
+  padding: 2px var(--ds-space-2);
+  border: var(--ds-border-width) dashed var(--ds-color-border-strong);
+  border-radius: var(--ds-radius-sm);
+  font-weight: var(--ds-font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ds-color-text-primary);
+}
+
+.console {
+  overflow: hidden;
+  border: var(--ds-border-width) solid var(--ds-color-border-strong);
+  border-radius: var(--ds-radius-lg);
+  background: #0a0f14;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 0.75rem;
+  color: var(--ds-color-text-secondary);
+  box-shadow: var(--ds-shadow-lg);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-bottom: var(--ds-border-width) solid var(--ds-color-border);
+  font-family: var(--ds-font-body);
+}
+
+.barDot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-color-accent);
+}
+
+.panel[data-active] .barDot {
+  animation: demoPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes demoPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.barTitle {
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-text-primary);
+}
+
+.barMode {
+  margin-left: auto;
+  padding: 1px var(--ds-space-2);
+  border: var(--ds-border-width) dashed var(--ds-color-border-strong);
+  border-radius: var(--ds-radius-sm);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Feed: linha de varredura que desce (só `transform`), apenas com a seção na tela. */
+.feed {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.scan {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40%;
+  background: linear-gradient(180deg, transparent 0%, rgba(45, 185, 88, 0.08) 85%, rgba(45, 185, 88, 0.22) 100%);
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+.panel[data-active] .scan {
+  animation: demoScan 4.8s linear infinite;
+}
+
+@keyframes demoScan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(260%);
+  }
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  grid-template-areas:
+    "time site text risk"
+    ". . outcome outcome";
+  gap: 2px var(--ds-space-3);
+  align-items: baseline;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-bottom: var(--ds-border-width) solid var(--ds-color-border);
+}
+
+.time {
+  grid-area: time;
+}
+
+.site {
+  grid-area: site;
+  color: var(--ds-color-text-primary);
+}
+
+.text {
+  grid-area: text;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-font-size-body-sm);
+  color: var(--ds-color-text-primary);
+}
+
+.outcome {
+  grid-area: outcome;
+}
+
+.risk {
+  grid-area: risk;
+  justify-self: end;
+  padding: 1px var(--ds-space-2);
+  border-radius: var(--ds-radius-sm);
+  font-family: var(--ds-font-body);
+  font-size: 0.6875rem;
+  font-weight: var(--ds-font-weight-semibold);
+  white-space: nowrap;
+}
+
+.riskLow {
+  background: var(--ds-color-info-soft);
+  color: var(--ds-color-info);
+}
+
+.riskMedium {
+  background: var(--ds-color-warning-soft);
+  color: var(--ds-color-warning);
+}
+
+.riskHigh {
+  background: var(--ds-color-error-soft);
+  color: #ff8a8d;
+}
+
+.incident {
+  margin: var(--ds-space-4);
+  padding: var(--ds-space-4);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-left: 2px solid var(--ds-color-error);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface);
+}
+
+.incidentHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  margin-bottom: var(--ds-space-3);
+}
+
+.incidentId {
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-text-primary);
+}
+
+.incidentList {
+  display: grid;
+  gap: var(--ds-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-font-size-caption);
+}
+
+.incidentList li::before {
+  content: "— ";
+  color: var(--ds-color-accent-text);
+}
+
+@media (max-width: 480px) {
+  .row {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "time site risk"
+      "text text text"
+      "outcome outcome outcome";
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

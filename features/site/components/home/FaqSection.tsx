@@ -1,79 +1,62 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import SectionContainer from "@/features/design-system/components/SectionContainer";
-import Heading from "@/features/design-system/components/Heading";
-import { getResponseTimeLabel } from "@/lib/contact/siteContact";
+import { FAQ_ITEMS } from "../../data/home/homeContent";
+import { HOME_SECTION_IDS } from "../../data/home/homeLinks";
 import { useRevealScrollMotion } from "../../motion/useRevealScrollMotion";
+import SectionIntro from "./shared/SectionIntro";
 import styles from "./FaqSection.module.css";
 
-interface FaqItem {
-  question: string;
-  answer: string;
-}
-
 /**
- * Só entram perguntas cuja resposta é um FATO do produto de hoje (o que o Builder faz). Respostas
- * que dependem de política comercial ainda não definida NÃO aparecem aqui — estão listadas em
- * `docs/CONTENT-TODO.md` ("FAQ — aguardando definição"): quais tipos de projeto a Upgrade atende,
- * como funciona a contratação, preços e prazos de entrega.
- */
-function buildFaq(): FaqItem[] {
-  // Prazo só entra se a Upgrade o definir (`NEXT_PUBLIC_RESPONSE_TIME`); nunca um prazo inventado.
-  const responseTime = getResponseTimeLabel();
-  return [
-    {
-      question: "Posso contratar mais de um serviço?",
-      answer:
-        "Pode. Você combina Site, Tráfego Pago e Design e Social Media no mesmo Upgrade, e adiciona outro serviço a qualquer momento antes de enviar.",
-    },
-    {
-      question: "Não sei exatamente o que preciso. E agora?",
-      answer:
-        "Sem problema. Várias perguntas têm a opção “Ainda não sei”, e você segue com o que souber. Depois, a equipe da Upgrade analisa o que você montou e continua a conversa com você.",
-    },
-    {
-      question: "Preciso responder muita coisa?",
-      answer:
-        "São poucas perguntas por serviço. Seus dados de contato só são pedidos no final, depois de você ver o resumo do que montou.",
-    },
-    {
-      question: "Posso mudar minhas respostas antes de enviar?",
-      answer:
-        "Pode. Antes de enviar, você revisa o resumo, edita qualquer serviço ou remove o que não quiser.",
-    },
-    {
-      question: "O que acontece depois que eu envio?",
-      answer: `A equipe da Upgrade analisa o que você montou e entra em contato pelos dados que você informou${
-        responseTime ? `, ${responseTime}` : ""
-      }.`,
-    },
-  ];
-}
-
-/**
- * Perguntas frequentes da Home — remove dúvidas que travam o clique em "Monte seu Upgrade" (dá para
- * combinar serviços? e se eu não souber? dá para editar? o que acontece depois?). Usa `<details>`
- * nativo: acessível por teclado e leitor de tela sem JavaScript, e o conteúdo fica no HTML inicial
- * (útil para SEO).
+ * Seção 08 — Perguntas frequentes (briefing do dono, 26/11/2026; perguntas e respostas em
+ * `data/home/homeContent.ts`).
+ *
+ * Acordeão acessível (padrão WAI-ARIA "Accordion"): cada pergunta é um `<button>` dentro de um `h3`,
+ * com `aria-expanded` e `aria-controls`; a resposta é uma `region` ligada ao botão. Abre e fecha com
+ * transição suave (altura via grid 0fr → 1fr) e, fechada, fica fora da leitura (`visibility: hidden`).
+ * As respostas estão no HTML inicial (SEO). Várias podem ficar abertas ao mesmo tempo.
+ *
+ * Trocado do `<details>` nativo da versão anterior porque ele não anima o fechamento.
  */
 export default function FaqSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
-  useRevealScrollMotion(sectionRef, { itemSelectors: [`.${styles.heading}`, `.${styles.item}`] });
-  const items = buildFaq();
+  useRevealScrollMotion(sectionRef, { itemSelectors: [`.${styles.intro}`, `.${styles.item}`] });
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  function toggle(id: string) {
+    setOpenIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   return (
-    <SectionContainer as="section" ref={sectionRef} className={styles.section} aria-labelledby="faq-title">
-      <Heading variant="h2" id="faq-title" className={styles.heading}>
-        Perguntas frequentes
-      </Heading>
+    <SectionContainer as="section" ref={sectionRef} id={HOME_SECTION_IDS.faq} className={styles.section} aria-labelledby="faq-title">
+      <SectionIntro headingId="faq-title" heading="Perguntas frequentes" className={styles.intro} />
       <div className={styles.list}>
-        {items.map((item) => (
-          <details key={item.question} className={styles.item}>
-            <summary className={styles.question}>{item.question}</summary>
-            <p className={styles.answer}>{item.answer}</p>
-          </details>
-        ))}
+        {FAQ_ITEMS.map((item) => {
+          const open = openIds.has(item.id);
+          const buttonId = `faq-${item.id}-button`;
+          const panelId = `faq-${item.id}-panel`;
+          return (
+            <div key={item.id} className={styles.item} data-open={open || undefined}>
+              <h3 className={styles.questionHeading}>
+                <button type="button" id={buttonId} className={styles.question} aria-expanded={open} aria-controls={panelId} onClick={() => toggle(item.id)}>
+                  <span>{item.question}</span>
+                  <span className={styles.icon} aria-hidden="true" />
+                </button>
+              </h3>
+              <div id={panelId} role="region" aria-labelledby={buttonId} className={styles.panel}>
+                <div className={styles.panelInner}>
+                  <p className={styles.answer}>{item.answer}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </SectionContainer>
   );
