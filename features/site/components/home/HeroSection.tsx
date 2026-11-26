@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import SectionContainer from "@/features/design-system/components/SectionContainer";
 import LinkButton from "@/features/design-system/components/LinkButton";
 import { useHeroScrollMotion } from "../../motion/useHeroScrollMotion";
@@ -22,19 +22,22 @@ import styles from "./HeroSection.module.css";
  * com o traço desenhado) → subtítulo → CTA principal (Builder, com efeito magnético) + secundário
  * (portfólio) → microcopy → faixa com as frentes da agência.
  *
+ * `stageLogo`: a logo vetorial (`FallbackLogo`, Server Component) vem pronta de `app/page.tsx` —
+ * os paths ficam no HTML e fora do JavaScript inicial.
+ *
  * A logo em partículas (`UpgradeLogoParticles`) deixou de ser usada AQUI; o módulo continua no
  * repositório (`features/design-system/webgl/`).
  *
  * Analytics: cada CTA dispara UM evento (`home_hero_cta_click`), com o id fixo do botão.
  */
-export default function HeroSection() {
+export default function HeroSection({ stageLogo }: { stageLogo?: ReactNode }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   useHeroScrollMotion(sectionRef);
   const ctaRef = useMagneticHover<HTMLAnchorElement>();
 
   return (
     <section ref={sectionRef} className={styles.hero} aria-labelledby="hero-title">
-      <HeroCoreStage />
+      <HeroCoreStage logo={stageLogo} />
       <SectionContainer as="div" className={styles.heroContent}>
         <p className={styles.eyebrow}>{HERO_CONTENT.eyebrow}</p>
         <h1 id="hero-title" className={styles.heroTitle}>

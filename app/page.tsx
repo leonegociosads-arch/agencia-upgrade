@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import SiteHeader from "@/features/site/components/SiteHeader";
 import SiteFooter from "@/features/site/components/SiteFooter";
 import HeroSection from "@/features/site/components/home/HeroSection";
+import FallbackLogo from "@/features/site/hero-core/components/FallbackLogo";
 import NeedsSection from "@/features/site/components/home/NeedsSection";
 import FeaturedProjectsSection from "@/features/site/components/home/FeaturedProjectsSection";
 import DifferentialsSection from "@/features/site/components/home/DifferentialsSection";
@@ -42,7 +43,8 @@ export default function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(getWebSiteJsonLd()) }} />
       <SiteHeader />
       <main id="conteudo" className={styles.main}>
-        <HeroSection />
+        {/* Logo vetorial da Hero renderizada no servidor (fora do JS inicial); ver HeroSection. */}
+        <HeroSection stageLogo={<FallbackLogo />} />
         <NeedsSection />
         <FeaturedProjectsSection />
         <DifferentialsSection />

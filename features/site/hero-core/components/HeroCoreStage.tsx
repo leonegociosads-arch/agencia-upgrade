@@ -1,11 +1,23 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useReducedMotion } from "@/features/design-system/motion/useReducedMotion";
-import { HERO_CORE_CONFIG } from "../config/heroCoreConfig";
-import { HeroCoreEngine } from "../engine/HeroCoreEngine";
-import FallbackLogo from "./FallbackLogo";
+import type { HeroCoreEngine } from "../engine/HeroCoreEngine";
 import styles from "./HeroCoreStage.module.css";
+
+/** Microcopy do indicador de rolagem: nenhum por padrão (Seção 1.7; `docs/CONTENT-TODO.md`). */
+const SCROLL_INDICATOR_LABEL: string | null = null;
+
+// O motor (circuitos, pulsos, renderizadores) sai do bundle inicial: `import()` na 1ª montagem e
+// cache no módulo — num remount (navegação client-side) a classe já está aqui e o motor assume de
+// forma SÍNCRONA, antes da pintura (sem flash). O Three.js é outro `import()`, dentro do motor.
+type EngineModule = typeof import("../engine/HeroCoreEngine");
+let engineModule: EngineModule | null = null;
+let engineModulePromise: Promise<EngineModule> | null = null;
+function loadEngineModule(): Promise<EngineModule> {
+  engineModulePromise ??= import("../engine/HeroCoreEngine").then((m) => (engineModule = m));
+  return engineModulePromise;
+}
 
 /**
  * Palco da Hero UPGRADE CORE (1ª tela): logo no centro, circuitos vindo das bordas, energia
@@ -16,7 +28,7 @@ import styles from "./HeroCoreStage.module.css";
  * `useLayoutEffect`: o motor assume ANTES da 1ª pintura do cliente — num remount (navegação
  * client-side) a logo já aparece no estado em que estava, sem flash de "apagado".
  */
-export default function HeroCoreStage() {
+export default function HeroCoreStage({ logo }: { logo?: ReactNode }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const tracesRef = useRef<SVGSVGElement | null>(null);
   const pulsesRef = useRef<HTMLCanvasElement | null>(null);
@@ -53,24 +65,37 @@ export default function HeroCoreStage() {
     // Falha do efeito nunca quebra a página: sem motor, fica a logo vetorial (que a animação CSS
     // energiza sozinha) — a mesma experiência "sem JS".
     let engine: HeroCoreEngine | null = null;
-    try {
-      engine = new HeroCoreEngine({ stage, traces, pulses, overlay, webglHost, logoBox, indicator }, { reducedMotion, alreadyEnergized: cssEnergized });
-      engine.start();
-    } catch {
+    let cancelled = false;
+    const boot = (mod: EngineModule) => {
+      if (cancelled) return;
+      try {
+        engine = new mod.HeroCoreEngine({ stage, traces, pulses, overlay, webglHost, logoBox, indicator }, { reducedMotion, alreadyEnergized: cssEnergized });
+        engine.start();
+      } catch {
+        try {
+          engine?.destroy();
+        } catch {
+          /* nada a fazer: a logo vetorial continua */
+        }
+        engine = null;
+      }
+    };
+    if (engineModule) boot(engineModule);
+    else loadEngineModule().then(boot, () => undefined);
+    return () => {
+      cancelled = true;
       engine?.destroy();
-      engine = null;
-    }
-    return () => engine?.destroy();
+    };
   }, [reducedMotion]);
 
-  const label = HERO_CORE_CONFIG.scrollIndicatorLabel;
+  const label = SCROLL_INDICATOR_LABEL;
 
   return (
     <div ref={stageRef} className={styles.stage} aria-hidden="true" data-hero-core="">
       <svg ref={tracesRef} className={styles.traces} focusable="false" />
       <canvas ref={pulsesRef} className={styles.pulses} />
       <div ref={logoBoxRef} className={styles.logoBox}>
-        <FallbackLogo className={styles.fallbackLogo} />
+        {logo}
       </div>
       <div ref={webglRef} className={styles.webgl} />
       <canvas ref={overlayRef} className={styles.overlay} />

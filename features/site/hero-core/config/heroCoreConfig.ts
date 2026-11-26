@@ -340,8 +340,6 @@ export const HERO_CORE_CONFIG = {
     webglWaitMs: 1400,
   },
 
-  /** Indicador / palco: microcopy padrão — nenhum (Seção 1.7). */
-  scrollIndicatorLabel: null as string | null,
 } as const;
 
 export type HeroCoreConfig = typeof HERO_CORE_CONFIG;

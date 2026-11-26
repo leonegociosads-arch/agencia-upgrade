@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // O motor da Hero (WebGL/Canvas/ResizeObserver) não roda no jsdom: um duplo registra criação,
@@ -88,18 +88,31 @@ describe("HeroSection (UPGRADE CORE)", () => {
     expect(trackEvent).toHaveBeenNthCalledWith(2, "home_hero_cta_click", { cta: "explore_projects" });
   });
 
-  it("com motion reduzido, o conteúdo nunca fica oculto e o motor recebe reducedMotion", () => {
+  it("com motion reduzido, o conteúdo nunca fica oculto e o motor recebe reducedMotion", async () => {
     mockMatchMedia({ "(prefers-reduced-motion: reduce)": true });
     render(<HeroSection />);
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.style.opacity).not.toBe("0");
-    expect(engineLog.created.at(-1)?.reducedMotion).toBe(true);
+    await waitFor(() => expect(engineLog.created.at(-1)?.reducedMotion).toBe(true));
   });
 
-  it("monta o motor uma vez e destrói ao desmontar (sem lançar erro)", () => {
+  it("monta o motor (carregado sob demanda) uma vez e destrói ao desmontar", async () => {
     const { unmount } = render(<HeroSection />);
-    expect(engineLog.started).toBe(1);
+    await waitFor(() => expect(engineLog.started).toBe(1));
     expect(() => unmount()).not.toThrow();
     expect(engineLog.destroyed).toBe(1);
+  });
+
+  it("remount com o motor já carregado assume de forma síncrona (sem quadro sem motor)", async () => {
+    const first = render(<HeroSection />);
+    await waitFor(() => expect(engineLog.started).toBe(1));
+    first.unmount();
+    render(<HeroSection />);
+    expect(engineLog.started).toBe(2);
+  });
+
+  it("renderiza a logo vetorial recebida do servidor dentro do palco", () => {
+    const { container } = render(<HeroSection stageLogo={<svg data-testid="logo-vetorial" />} />);
+    expect(container.querySelector("[data-hero-core] [data-testid='logo-vetorial']")).not.toBeNull();
   });
 });
