@@ -1,0 +1,216 @@
+/**
+ * Canvas 2D dos pulsos (Seção 3): corpo em pedaços ao longo das amostras da trilha (cores/alfas do
+ * tipo), rastro que dissipa, rastro residual sobre a trilha e ondas de ativação. Brilho da cabeça =
+ * sprite pré-renderizado desenhado em modo aditivo (`lighter`) — nenhum `shadowBlur`.
+ */
+
+import { HERO_CORE_CONFIG, pick, type DeviceClass } from "../config/heroCoreConfig";
+import type { Pulse, PulseSystem } from "../energy/pulseSystem";
+import { pointAt, SAMPLE_STEP, type TracePath, type Vec } from "../circuits/tracePath";
+
+const C = HERO_CORE_CONFIG;
+
+type RGB = [number, number, number];
+const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const HEAD = hex(C.pulse.colors.head);
+const CORE = hex(C.pulse.colors.core);
+const BODY = hex(C.pulse.colors.body);
+const LIT = hex(C.trace.colorLit);
+const RESID = hex(C.trace.residualColor);
+
+function rgba(c: RGB, a: number) {
+  return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
+}
+
+function mix(a: RGB, b: RGB, t: number): RGB {
+  return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
+}
+
+function makeGlowSprite(color: RGB): HTMLCanvasElement {
+  const size = 64;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, rgba(color, 1));
+  grad.addColorStop(0.25, rgba(color, 0.45));
+  grad.addColorStop(0.6, rgba(color, 0.1));
+  grad.addColorStop(1, rgba(color, 0));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  return c;
+}
+
+export class PulseCanvas {
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly glowHead: HTMLCanvasElement;
+  private readonly glowCore: HTMLCanvasElement;
+  private dpr = 1;
+  private w = 0;
+  private h = 0;
+  private device: DeviceClass = "desktop";
+  private pitch = 24;
+  private readonly tmp: Vec = [0, 0];
+  private readonly tmp2: Vec = [0, 0];
+  /** Pulsos desenhados no último quadro (diagnóstico). */
+  drawn = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) throw new Error("canvas 2d indisponível");
+    this.ctx = ctx;
+    this.glowHead = makeGlowSprite(HEAD);
+    this.glowCore = makeGlowSprite(CORE);
+  }
+
+  resize(width: number, height: number, dpr: number, device: DeviceClass, pitch: number) {
+    this.w = width;
+    this.h = height;
+    this.dpr = dpr;
+    this.device = device;
+    this.pitch = pitch;
+    this.canvas.width = Math.max(1, Math.round(width * dpr));
+    this.canvas.height = Math.max(1, Math.round(height * dpr));
+    this.canvas.style.width = `${width}px`;
+    this.canvas.style.height = `${height}px`;
+  }
+
+  clear() {
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  /** `energy` = respiração global (0,92–1,0) aplicada à intensidade dos pulsos. */
+  draw(system: PulseSystem, now: number, energy: number) {
+    const ctx = this.ctx;
+    this.clear();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.lineCap = "butt";
+    ctx.lineJoin = "round";
+    this.drawn = 0;
+    // 1) Ondas de ativação: acendem a trilha (#0C5C33) e voltam à cor base com τ = 1400 ms.
+    const tau = C.pulse.wave.decayTauMs / 1000;
+    const lw = pick(C.trace.widthLitPx, this.device);
+    system.waves.forEachActive((w) => {
+      const path = w.trace?.path;
+      if (!path) return;
+      const front = Math.min(w.s, path.length);
+      const chunk = 10;
+      for (let s = 0; s < front; s += chunk) {
+        const s1 = Math.min(front, s + chunk);
+        const passedAt = w.launchedAt + (s + s1) / 2 / w.speed;
+        const a = Math.exp(-(now - passedAt) / tau) * Math.min(1, w.boost);
+        if (a < 0.02) continue;
+        this.stroke(path, s, s1, rgba(LIT, a), lw);
+      }
+      if (w.s < path.length) {
+        this.stroke(path, Math.max(0, front - C.pulse.wave.frontPx), front, rgba(HEAD, C.pulse.wave.headAlpha), lw);
+      }
+    });
+    // 2) Pulsos
+    const bw = pick(C.pulse.bodyWidthPx, this.device);
+    system.pool.forEachActive((p) => {
+      if (!p.trace) return;
+      this.drawPulse(p, p.trace.path, energy, bw);
+      this.drawn++;
+    });
+    // 3) Cabeças com brilho aditivo
+    ctx.globalCompositeOperation = "lighter";
+    system.pool.forEachActive((p) => {
+      if (!p.trace) return;
+      this.drawHead(p, p.trace.path, energy);
+    });
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  private drawPulse(p: Pulse, path: TracePath, energy: number, bw: number) {
+    const L = path.length;
+    const head = Math.min(p.s, L);
+    const e = energy * Math.min(1.25, p.boost);
+    const residTau = C.trace.residualTauMs / 1000;
+    if (p.type === "secondary") {
+      const spec = C.pulse.secondary;
+      this.gradientRun(path, head, p.length, (k) => rgba(BODY, spec.alpha * e * (1 - 0.5 * k)), bw, 6);
+      this.gradientRun(path, head - p.length, p.trail, (k) => rgba(BODY, spec.alpha * 0.6 * e * (1 - k)), bw, 10);
+      return;
+    }
+    const spec = p.type === "thin" ? C.pulse.thin : p.type === "long" ? C.pulse.long : C.pulse.data;
+    // corpo: núcleo → corpo
+    this.gradientRun(path, head, p.length, (k) => rgba(mix(CORE, BODY, k), spec.bodyAlpha * e * (1 - 0.35 * k)), bw, 4);
+    // rastro: max(rastro do tipo, residual 0,25·e^(−Δt/τ))
+    const trail = Math.max(p.trail, p.speed * residTau * 2);
+    if (trail > 0) {
+      this.gradientRun(
+        path,
+        head - p.length,
+        trail,
+        (k) => {
+          const d = k * trail;
+          const own = p.trail > 0 ? spec.trailAlpha * Math.max(0, 1 - d / p.trail) : 0;
+          const resid = C.trace.residualAlpha * Math.exp(-(d / p.speed) / residTau);
+          return own >= resid ? rgba(BODY, own * e) : rgba(RESID, resid * e);
+        },
+        bw,
+        8,
+      );
+    }
+  }
+
+  private drawHead(p: Pulse, path: TracePath, energy: number) {
+    if (p.type === "secondary") return;
+    const L = path.length;
+    if (p.s > L + 2) return;
+    const ctx = this.ctx;
+    const pos = pointAt(path, Math.min(p.s, L), this.tmp);
+    const spec = p.type === "thin" ? C.pulse.thin : p.type === "long" ? C.pulse.long : C.pulse.data;
+    // Nos últimos 2 × P a cabeça encolhe para 70 % (a chegada é da logo, não do pulso).
+    const approach = L - p.s < C.pulse.approachShrinkDistance * this.pitch ? C.pulse.approachShrink : 1;
+    const size = pick(spec.glowPx, this.device) * approach;
+    ctx.globalAlpha = Math.min(1, spec.glowAlpha * energy * Math.min(1.25, p.boost));
+    ctx.drawImage(p.type === "long" ? this.glowCore : this.glowHead, pos[0] - size / 2, pos[1] - size / 2, size, size);
+    ctx.globalAlpha = 1;
+    // núcleo da cabeça
+    const head = p.type === "data" ? hex(C.pulse.colors.peak) : HEAD;
+    const ha = p.type === "long" ? C.pulse.long.headAlpha : 1;
+    const back = pointAt(path, Math.max(0, Math.min(p.s, L) - (p.type === "data" ? 2 : 4)), this.tmp2);
+    ctx.strokeStyle = rgba(head, ha * energy);
+    ctx.lineWidth = p.type === "data" ? 2 : pick(C.pulse.bodyWidthPx, this.device) + 0.25;
+    ctx.beginPath();
+    ctx.moveTo(back[0], back[1]);
+    ctx.lineTo(pos[0], pos[1]);
+    ctx.stroke();
+  }
+
+  /** Desenha [end − length, end] em pedaços; `color(k)` com k = 0 na ponta da frente → 1 no fim. */
+  private gradientRun(path: TracePath, end: number, length: number, color: (k: number) => string, width: number, chunk: number) {
+    if (length <= 0) return;
+    const a = Math.max(0, end - length);
+    const b = Math.min(path.length, end);
+    if (b <= a) return;
+    const n = Math.max(1, Math.ceil((b - a) / chunk));
+    for (let i = 0; i < n; i++) {
+      const s1 = b - ((b - a) * i) / n;
+      const s0 = b - ((b - a) * (i + 1)) / n;
+      const k = (end - (s0 + s1) / 2) / length;
+      this.stroke(path, s0, s1, color(Math.min(1, Math.max(0, k))), width);
+    }
+  }
+
+  private stroke(path: TracePath, s0: number, s1: number, style: string, width: number) {
+    const ctx = this.ctx;
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    const p0 = pointAt(path, s0, this.tmp);
+    ctx.moveTo(p0[0], p0[1]);
+    for (let k = Math.ceil(s0 / SAMPLE_STEP); k * SAMPLE_STEP < s1; k++) ctx.lineTo(path.samples[k * 2], path.samples[k * 2 + 1]);
+    const p1 = pointAt(path, s1, this.tmp);
+    ctx.lineTo(p1[0], p1[1]);
+    ctx.stroke();
+  }
+
+  get size() {
+    return { w: this.w, h: this.h };
+  }
+}

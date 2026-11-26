@@ -1,23 +1,32 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-// O efeito WebGL real (three) não roda no jsdom: um marcador simples mostra QUANDO ele é montado.
-vi.mock("next/dynamic", () => ({
-  default: () =>
-    function LiveParticlesMarker() {
-      return <div data-testid="live-particles" />;
-    },
-}));
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { act } from "@testing-library/react";
+// O motor da Hero (WebGL/Canvas/ResizeObserver) não roda no jsdom: um duplo registra criação,
+// opções e destruição — o que interessa aqui é o contrato com o React, não os quadros.
+const engineLog = vi.hoisted(() => ({ created: [] as Array<{ reducedMotion: boolean }>, started: 0, destroyed: 0 }));
+vi.mock("../../hero-core/engine/HeroCoreEngine", () => ({
+  HeroCoreEngine: class {
+    constructor(_el: unknown, opts: { reducedMotion: boolean }) {
+      engineLog.created.push(opts);
+    }
+    start() {
+      engineLog.started++;
+    }
+    destroy() {
+      engineLog.destroyed++;
+    }
+  },
+}));
+const trackEvent = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/trackEvent", () => ({ trackEvent }));
+
 import HeroSection from "./HeroSection";
 
-afterEach(cleanup);
-
 /**
- * `HeroSection` orquestra GSAP/ScrollTrigger (`useHeroScrollMotion`) — como o resto do projeto
- * desde a Fase GSAP e Transições, estes testes verificam comportamento (conteúdo presente,
- * motion reduzido preserva tudo, desmontar não lança erro), nunca frames de animação.
+ * `HeroSection` = palco UPGRADE CORE (decorativo) + bloco de texto abaixo, na mesma `<section>`.
+ * Estes testes garantem o que não pode mudar com a nova experiência: copy, H1 único e acessível,
+ * CTAs com os mesmos destinos e o MESMO evento de analytics, motion reduzido nunca esconde conteúdo.
  */
 function mockMatchMedia(queryMatches: Record<string, boolean>) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -28,9 +37,16 @@ function mockMatchMedia(queryMatches: Record<string, boolean>) {
   }));
 }
 
-describe("HeroSection (Fase ScrollTrigger e Storytelling)", () => {
+describe("HeroSection (UPGRADE CORE)", () => {
+  beforeEach(() => {
+    engineLog.created.length = 0;
+    engineLog.started = 0;
+    engineLog.destroyed = 0;
+    trackEvent.mockClear();
+    mockMatchMedia({});
+  });
   afterEach(() => {
-    vi.restoreAllMocks();
+    cleanup();
   });
 
   it("renderiza a copy do briefing (26/11/2026): H1 único em duas frases, subtítulo, CTAs e microcopy", () => {
@@ -45,42 +61,45 @@ describe("HeroSection (Fase ScrollTrigger e Storytelling)", () => {
     expect(screen.getByText("Conte o que você precisa em poucas etapas. Sem compromisso.")).not.toBeNull();
   });
 
-  it("com motion reduzido, o conteúdo nunca fica oculto (Home continua completa sem animação)", () => {
+  it("a seção é rotulada pelo H1 e o palco é decorativo (aria-hidden), antes do texto", () => {
+    const { container } = render(<HeroSection />);
+    const section = container.querySelector("section")!;
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(section.getAttribute("aria-labelledby")).toBe("hero-title");
+    expect(h1.id).toBe("hero-title");
+    const stage = container.querySelector("[data-hero-core]")!;
+    expect(stage.getAttribute("aria-hidden")).toBe("true");
+    // palco na 1ª tela, texto abaixo (ordem no DOM)
+    expect(stage.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // nenhuma área interativa dentro do palco
+    expect(stage.querySelector("a, button, input, [tabindex]")).toBeNull();
+  });
+
+  it("cada CTA dispara UM evento home_hero_cta_click com o id fixo do botão", () => {
+    render(<HeroSection />);
+    const start = screen.getByRole("link", { name: "Começar meu projeto" });
+    const explore = screen.getByRole("link", { name: "Explorar projetos" });
+    start.addEventListener("click", (e) => e.preventDefault());
+    explore.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(start);
+    fireEvent.click(explore);
+    expect(trackEvent).toHaveBeenCalledTimes(2);
+    expect(trackEvent).toHaveBeenNthCalledWith(1, "home_hero_cta_click", { cta: "start_project" });
+    expect(trackEvent).toHaveBeenNthCalledWith(2, "home_hero_cta_click", { cta: "explore_projects" });
+  });
+
+  it("com motion reduzido, o conteúdo nunca fica oculto e o motor recebe reducedMotion", () => {
     mockMatchMedia({ "(prefers-reduced-motion: reduce)": true });
     render(<HeroSection />);
-
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.style.opacity).not.toBe("0");
+    expect(engineLog.created.at(-1)?.reducedMotion).toBe(true);
   });
 
-  it("com motion completo (desktop), monta e desmonta sem lançar erro", () => {
-    mockMatchMedia({
-      "(prefers-reduced-motion: reduce)": false,
-      "(min-width: 641px)": true,
-      "(max-width: 640px)": false,
-    });
+  it("monta o motor uma vez e destrói ao desmontar (sem lançar erro)", () => {
     const { unmount } = render(<HeroSection />);
-
-    expect(screen.getByRole("heading", { level: 1 })).not.toBeNull();
+    expect(engineLog.started).toBe(1);
     expect(() => unmount()).not.toThrow();
-  });
-
-  it("toque (celular/tablet): prévia estática leve primeiro; o efeito WebGL só monta no primeiro gesto", () => {
-    mockMatchMedia({ "(hover: hover) and (pointer: fine)": false });
-    const { container } = render(<HeroSection />);
-
-    expect(container.querySelector("[class*=heroStaticPreview]")).not.toBeNull();
-    expect(screen.queryByTestId("live-particles")).toBeNull();
-
-    act(() => {
-      window.dispatchEvent(new Event("touchstart"));
-    });
-    expect(screen.getByTestId("live-particles")).not.toBeNull();
-  });
-
-  it("computador (ponteiro fino): continua montando o efeito sozinho, sem esperar gesto", async () => {
-    mockMatchMedia({ "(hover: hover) and (pointer: fine)": true });
-    render(<HeroSection />);
-    expect(await screen.findByTestId("live-particles", undefined, { timeout: 2500 })).not.toBeNull();
+    expect(engineLog.destroyed).toBe(1);
   });
 });

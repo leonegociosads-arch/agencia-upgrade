@@ -1,18 +1,27 @@
+/* UPGRADE CORE (26/11/2026): a seção tem o PALCO (1ª tela, `HeroCoreStage`) e, abaixo, o bloco de
+ * texto. Mesmo preto (#000) nos dois, sem faixa/divisória/degradê entre eles (direção de arte, 1.6). */
 .hero {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--ds-space-4);
-  padding-block: var(--ds-space-24) var(--ds-space-16);
-  overflow: hidden;
+  background: #000;
 }
 
-/* Espaçamento responsivo (Fase 20, Seção 16) — mobile não mantém o respiro generoso do desktop,
- * mas também não comprime tudo: reduz proporcionalmente, não zera. */
-@media (max-width: 640px) {
-  .hero {
-    padding-block: var(--ds-space-12) var(--ds-space-8);
+.heroContent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-4);
+  /* distância do fim do palco ao eyebrow: 40 px no celular, 72 px no desktop */
+  padding-block: 40px var(--ds-space-8);
+}
+
+/* Desktop: coluna centrada no mesmo eixo da logo (recomendação da direção de arte, Seção 1.6). */
+@media (min-width: 900px) {
+  .heroContent {
+    align-items: center;
+    text-align: center;
+    padding-block: 72px var(--ds-space-16);
   }
 }
 
@@ -205,215 +214,20 @@
   }
 }
 
-/* Primeira dobra no computador: o Hero ocupa a tela (sem passar de 860px), com o texto centralizado
- * na altura — a logo em partículas (absoluta, à direita) já é centralizada pelo mesmo eixo. */
-@media (min-width: 900px) and (min-height: 501px) {
-  .hero {
-    min-height: min(860px, calc(100svh - 72px));
-    justify-content: center;
-    padding-block: var(--ds-space-16) var(--ds-space-8);
-  }
-
-  /* A coluna de texto nunca entra na área da logo (mesma conta do `--hero-graphic-size` abaixo). Um
-   * pouco de sobreposição com a borda do envelope é permitido: o "U" ocupa só o miolo dele. */
-  .heroTitle,
-  .heroSubtitle,
-  .capabilities {
-    max-width: min(var(--hero-text-max), calc(100% - clamp(420px, 46vw, 620px) + 120px));
-  }
-
+@media (min-width: 900px) {
   .heroTitle {
-    --hero-text-max: 100%;
+    max-width: 20ch;
   }
 
   .heroSubtitle {
-    --hero-text-max: 54ch;
+    max-width: 60ch;
+  }
+
+  .heroActions {
+    justify-content: center;
   }
 
   .capabilities {
-    --hero-text-max: 100%;
+    justify-content: center;
   }
-}
-
-/* Grafismo (Fase 19, Seção 22): um recorte diagonal + um bloco geométrico, verde só como acento
- * pontual — nunca a página inteira pintada de verde. Puramente decorativo (aria-hidden), então
- * nunca compete com o texto em telas pequenas (fica atrás dele, `z-index` implícito pela ordem no
- * DOM, e não recebe nenhum evento de clique). A partir da Fase ScrollTrigger e Storytelling,
- * também recebe escala/opacidade ligadas ao scroll (`useHeroScrollMotion.ts`, Seção 4 do briefing:
- * "logo/símbolo muda de escala").
- *
- * Fase 3D/WebGL: `.heroGraphic` agora é só o ENVELOPE de posição/tamanho — o recorte diagonal em
- * si vive em `.heroGraphicFallback` (abaixo), para a peça 3D renderizada por cima ter o quadrado
- * inteiro disponível, sem ficar cortada pelo mesmo `clip-path` do fallback 2D.
- *
- * Pedido do usuário: a logo em partículas (`UpgradeLogoParticles`) precisa ter mais presença visual
- * do que o monograma anterior ("ocupando grande área visual", "elemento de alto impacto"). O
- * envelope cresce (era 480px/60vw) mas continua `z-index: -1` e `pointer-events: none` — sempre
- * atrás do texto/CTA e nunca intercepta clique, então a leitura da headline e a usabilidade do CTA
- * não mudam, só a área que o grafismo ocupa ao redor/atrás delas. */
-.heroGraphic {
-  /* Correção da auditoria (09/11/2026, A4): antes `right: -15%` + 720px deixavam o envelope sair do
-   * Hero, e o `overflow: hidden` do `.hero` cortava a metade verde do "U" num traço reto. Agora o
-   * envelope fica INTEIRO dentro do Hero (encostado à direita, centralizado na altura do texto) e
-   * cresce com a tela até 620px — o "U" (80% da altura do envelope, centralizado pela câmera em
-   * `UpgradeLogoParticles`) cabe inteiro e nunca encosta no título (conferido de 900 a 1920px). Mesma
-   * logo, mesma física, mesma interação; só posição e escala. */
-  --hero-graphic-size: clamp(420px, 46vw, 620px);
-  position: absolute;
-  top: calc(50% - var(--hero-graphic-size) / 2);
-  right: 0;
-  width: var(--hero-graphic-size);
-  height: var(--hero-graphic-size);
-  z-index: -1;
-  pointer-events: none;
-}
-
-/* Pedido do usuário: no mobile (mesmo breakpoint de "aperta o espaçamento" já usado neste arquivo),
- * a logo em partículas deixa de ser um grafismo decorativo atrás do texto e vira a PRIMEIRA cena da
- * Home — "a pessoa precisa enxergar primeiro aquela logo enorme de partículas", antes da headline.
- * Só o desktop original fica intocado (a regra acima continua valendo até 640px); esta é a única
- * mudança de layout pedida.
- *
- * Implementado só com CSS `order` (Flexbox), sem tocar no JSX/DOM: `.hero` já é
- * `display:flex; flex-direction:column`, então dar `order:-1` a este item o move para antes do
- * badge/heading/subtitle/actions (todos em `order:0` implícito) — o `gap` do flex já cuida do
- * espaçamento entre as duas "cenas" sem precisar de margem extra.
- *
- * `position: relative` (em vez de `static`) é necessário para `.heroGraphicFallback`
- * (`position:absolute; inset:0`, dentro deste elemento) continuar ancorada aqui, e não no `.hero`
- * inteiro. `pointer-events: auto` (desktop é `none`, propositalmente, por ser só decorativo atrás do
- * texto) libera o toque, porque agora esta área precisa reagir ao dedo do usuário.
- *
- * Consulta composta (não só `max-width: 640px`): testado visualmente, um celular DEITADO (ex.:
- * 844x390) tem largura MAIOR que 640px — caía no layout desktop (absoluto, atrás do texto),
- * sobrepondo a headline, exatamente o cenário "landscape mobile" que o pedido original listava para
- * testar. `(max-height: 500px) and (orientation: landscape)` cobre celulares deitados (altura de tela
- * pequena) sem capturar monitores widescreen de desktop de verdade (altura tipicamente >= 700px).
- */
-/* Tablet em pé (641–899px) entra aqui também (auditoria de 09/11/2026, A4): com a logo atrás do
- * texto, ela ficava sob "presença digital da sua". Agora o tablet usa o MESMO arranjo do celular — a
- * logo como primeira cena, acima do título — com uma altura própria (regra mais abaixo). */
-@media (max-width: 899px), (max-height: 500px) and (orientation: landscape) {
-  .heroGraphic {
-    position: relative;
-    inset: auto;
-    top: auto;
-    right: auto;
-    order: -1;
-    width: 100%;
-    /* `svh` (small viewport height) em vez de `vh` puro: em navegadores mobile, `vh` inclui a área
-     * que a barra de endereço ocupa quando visível, fazendo a seção "pular" de tamanho ao rolar.
-     * `min-height` garante uma área mínima razoável mesmo num celular em paisagem, onde 85% da
-     * altura da tela é um valor bem menor em pixels absolutos. */
-    height: 85svh;
-    min-height: 280px;
-    max-width: none;
-    max-height: none;
-    z-index: auto;
-    pointer-events: auto;
-    /* Permite rolagem vertical nativa por cima desta área (nunca `touch-action: none`, que mataria
-     * o scroll) — só evita que o navegador capture microgestos horizontais como pan de página antes
-     * de eles chegarem no JS de atração por toque. Ver `UpgradeLogoParticles.tsx` para a lógica de
-     * Pointer Events que lê a posição do dedo sem nunca chamar `preventDefault()`. */
-    touch-action: pan-y;
-  }
-
-  /* Recorte diagonal decorativo: no mobile, a nova cena da logo pede fundo limpo e sem elementos
-   * disputando atenção ("sem elementos disputando atenção", pedido explícito) — some só aqui,
-   * desktop continua exatamente igual. */
-  .heroAccentGraphic {
-    display: none;
-  }
-}
-
-/* Correção de primeira dobra (celular em pé): a cena da logo em partículas (acima: `85svh`)
- * empurrava a headline para fora da primeira tela — o visitante via só o desenho. Mantém a logo
- * como PRIMEIRA cena (pedido anterior) e o mesmo layout, apenas com altura menor, para a headline,
- * o subtítulo e os botões começarem dentro da viewport. Só vale em tela estreita em pé: o celular
- * deitado (regra acima) segue exatamente como estava. */
-@media (max-width: 640px) {
-  .heroGraphic {
-    height: clamp(200px, 30svh, 280px);
-    min-height: 0;
-  }
-}
-
-/* Tablet em pé: a logo como primeira cena, maior que no celular, mas deixando título, subtítulo e
- * botões ainda na primeira tela (768×1024 e 820×1180). Tablet deitado (≥900px de largura) usa o
- * arranjo do computador, com a logo ao lado do texto. */
-@media (min-width: 641px) and (max-width: 899px) and (min-height: 501px) {
-  .heroGraphic {
-    height: clamp(260px, 30svh, 360px);
-    min-height: 0;
-  }
-
-  /* Caixa bem mais larga que alta: o brilho circular passava das bordas de cima/baixo e desenhava um
-   * retângulo visível. Elipse que termina dentro da caixa — mesmo brilho, sem borda. */
-  .heroGraphicFallback {
-    background: radial-gradient(ellipse 42% 58% at 50% 45%, var(--ds-color-surface-elevated) 0%, transparent 100%);
-  }
-}
-
-/* Recorte diagonal decorativo — até a rodada anterior vivia atrás das partículas
- * (`.heroGraphicFallback`); pedido do usuário: tirar de trás da logo e deslocar para o lado
- * esquerdo da composição, mantendo a orientação original (sem espelhar — o espelhamento testado na
- * rodada anterior deixou de fazer sentido agora que o elemento não fica mais atrás das partículas).
- * `z-index`/`pointer-events` seguem o mesmo padrão de `.heroGraphic`: puramente decorativo, nunca
- * intercepta clique nem compete com o texto. */
-/* Nova Home (26/11/2026): FORA do JSX — com a coluna de texto mais alta (título em duas frases + faixa
- * de frentes), o recorte ficava atrás do microcopy e da faixa, disputando leitura. A regra fica aqui
- * para a direção de arte futura decidir se volta (basta recolocar o `<div>` no `HeroSection`). */
-.heroAccentGraphic {
-  position: absolute;
-  bottom: -18%;
-  left: -12%;
-  width: 480px;
-  height: 480px;
-  max-width: 60vw;
-  max-height: 60vw;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(135deg, var(--ds-color-surface-elevated) 0%, var(--ds-color-surface-elevated) 55%, var(--ds-color-accent-soft) 55%, var(--ds-color-accent-soft) 100%);
-  clip-path: polygon(30% 0%, 100% 0%, 100% 100%, 60% 100%);
-  opacity: 0.6;
-}
-
-/* Fallback (Seção 31 do briefing: "fallback é obrigatório") atrás da área das partículas — sempre
- * presente por baixo do canvas; só fica coberto quando `UpgradeLogoParticles` monta com sucesso
- * (canvas com fundo transparente, então esta camada continua visível ao redor das partículas mesmo
- * com o efeito ativo).
- *
- * Pedido do usuário: sem o recorte diagonal (que virou `.heroAccentGraphic`, acima) — só um
- * degradê escuro e discreto, para a logo em partículas "respirar" com menos interferência visual
- * atrás dela. */
-.heroGraphicFallback {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 45%, var(--ds-color-surface-elevated) 0%, transparent 65%);
-  opacity: 0.5;
-}
-
-/* Prévia estática da logo em partículas (Fase 3 da auditoria — performance no celular). Imagem da
- * MESMA nuvem em repouso, gerada uma vez (`scripts/generate-logo-particles-preview.mjs`), com a
- * proporção da logo + a folga da câmera: com `contain` ela ocupa exatamente o espaço do efeito WebGL na
- * mesma caixa. Fundo preto + `screen` = só os pontos aparecem (como a mistura aditiva do WebGL).
- * Só em telas de toque — no computador o efeito vivo monta logo e a imagem nem é baixada. */
-.heroStaticPreview {
-  position: absolute;
-  inset: 0;
-  display: none;
-  background: url("/assets/hero/logo-particles-preview.webp") center / contain no-repeat;
-  mix-blend-mode: screen;
-  pointer-events: none;
-  transition: opacity var(--ds-duration-slow) ease;
-}
-
-@media not all and (hover: hover) and (pointer: fine) {
-  .heroStaticPreview {
-    display: block;
-  }
-}
-
-.heroStaticPreview[data-hidden] {
-  opacity: 0;
 }

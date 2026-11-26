@@ -212,9 +212,14 @@ export const HERO_CORE_CONFIG = {
   render: { exposure: 1.0, envMapIntensity: 0.35 },
   /** Seção 4.3 (estado energizado). */
   material: {
-    white: { metalness: 0.35, roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.25, emissive: 0.06 },
-    green: { metalness: 0.15, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.3, emissive: 0.35 },
-    petrol: { color: "#003C48", metalness: 0.2, roughness: 0.5 },
+    white: { metalness: 0.35, roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.25, emissive: 0.06, envScale: 1 },
+    /**
+     * DESVIO calibrado por medição (ΔE2000 na captura vs PNG, Seção 4.3): com clearcoat 0,3 e o
+     * ambiente refletido cheio, o verde lavava para menta (ΔE até 20). Clearcoat 0,1, rugosidade 0,46
+     * (dentro de ±0,1) e reflexo do ambiente a 30 % na face verde devolvem a cor da marca.
+     */
+    green: { metalness: 0.15, roughness: 0.46, clearcoat: 0.1, clearcoatRoughness: 0.4, emissive: 0.35, envScale: 0.3, albedoScale: 0.6, albedoScaleUpper: 0.6, albedoScaleLower: 0.42 },
+    petrol: { color: "#003C48", metalness: 0.2, roughness: 0.5, envScale: 0.25, albedoScale: 0.55 },
     whiteWall: { color: "#5E666D", metalness: 0.5, roughness: 0.4 },
     greenWall: { color: "#0A5A2A", metalness: 0.2, roughness: 0.45, emissive: "#00D85A", emissiveIntensity: 0.08 },
     name: { metalness: 0.3, roughness: 0.35, clearcoat: 0.2, emissive: 0.08, top: "#F8F8F8", bottom: "#E8E8EE" },
@@ -228,14 +233,14 @@ export const HERO_CORE_CONFIG = {
   states: {
     dormant: { exposure: 0.55, key: 0.6, rimGreen: 0.9, rimCool: 0.5, fill: 0.05, hemi: 0.08, env: 0.05, kWhite: 0.1, kGreen: 0.08, kName: 0.06, emissiveGreen: 0, emissiveWhite: 0, contourBase: 0, bloom: 0 },
     feeding: { exposure: 0.8, key: 1.2, rimGreen: 1.2, rimCool: 0.7, fill: 0.2, hemi: 0.15, env: 0.2, kWhite: 0.55, kGreen: 0.5, kName: 0.25, emissiveGreen: 0.12, emissiveWhite: 0.02, contourBase: 0.1, bloom: 0.35 },
-    energized: { exposure: 1.0, key: 2.2, rimGreen: 1.4, rimCool: 0.8, fill: 0.35, hemi: 0.25, env: 0.35, kWhite: 1, kGreen: 1, kName: 1, emissiveGreen: 0.35, emissiveWhite: 0.06, contourBase: 0.18, bloom: 0.45 },
+    energized: { exposure: 1.0, key: 2.2, rimGreen: 1.4, rimCool: 0.8, fill: 0.35, hemi: 0.25, env: 0.35, kWhite: 1, kGreen: 1, kName: 1, emissiveGreen: 0.25, emissiveWhite: 0.06, contourBase: 0.18, bloom: 0.45 },
   },
   /**
    * DESVIO documentado: sem pós-processamento de bloom (EffectComposer). O "bloom seletivo" vira
    * brilho próprio das faixas de contorno (perfil gaussiano no shader, só na camada de contorno) e
    * sprites aditivos nos pontos quentes — só o que deveria florescer brilha, sem passe de tela cheia.
    */
-  bloom: { strength: 0.45, glowWidthPx: { desktop: 7, mobile: 4 } as Pair<number> },
+  bloom: { strength: 0.45, glowWidthPx: { desktop: 4, mobile: 3 } as Pair<number> },
 
   /** Seção 5. */
   contour: {

@@ -1,0 +1,285 @@
+/*
+ * Palco da Hero UPGRADE CORE — `docs/hero-core/ART-DIRECTION.md`, Seção 1.
+ * Altura = clamp(520px, 100svh − header, 1120px) (svh: a barra do celular não faz o palco pular).
+ * Fundo #000 chapado, sem degradê/vinheta. Todas as camadas são decorativas: sem eventos de ponteiro.
+ */
+.stage {
+  --hc-header: var(--site-header-h, 68px);
+  --hc-stage-h: clamp(520px, calc(100svh - var(--hc-header)), 1120px);
+  /* posição da logo ANTES do JS (SSR) — o motor troca por px exatos (mesma conta da Seção 1.2) */
+  --hc-lockup-h: clamp(260px, min(calc(var(--hc-stage-h) * 0.46), calc(100vw * 0.36 / 0.748)), 540px);
+  --hc-center-y: 0.47;
+  --hc-fade: 64px;
+  position: relative;
+  width: 100%;
+  height: var(--hc-stage-h);
+  background: #000;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (max-width: 899px) {
+  .stage {
+    --hc-header: var(--site-header-h, 76px);
+    --hc-lockup-h: clamp(220px, min(calc(var(--hc-stage-h) * 0.42), calc(100vw * 0.62 / 0.748)), 420px);
+    --hc-center-y: 0.46;
+    --hc-fade: 48px;
+  }
+}
+
+/* Tela baixa em paisagem (celular deitado): mínimo de 300 px, logo inteira sem rolar. */
+@media (max-height: 559px) and (orientation: landscape) {
+  .stage {
+    --hc-stage-h: clamp(300px, calc(100svh - var(--hc-header)), 1120px);
+    --hc-lockup-h: clamp(217px, min(calc(var(--hc-stage-h) * 0.7), calc(100vw * 0.36 / 0.748)), 300px);
+    --hc-fade: 48px;
+  }
+}
+
+.traces,
+.pulses {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* faixa de saída inferior: as trilhas nascem do escuro e sobem (Seção 1.6) */
+  mask-image: linear-gradient(to top, transparent 0, #000 var(--hc-fade));
+}
+
+.traces {
+  overflow: visible;
+}
+
+.logoBox {
+  position: absolute;
+  left: calc(50% - var(--hc-lockup-h) * 0.374);
+  top: calc(var(--hc-stage-h) * var(--hc-center-y) - var(--hc-lockup-h) / 2);
+  width: calc(var(--hc-lockup-h) * 0.748);
+  height: var(--hc-lockup-h);
+}
+
+.fallbackLogo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: opacity 320ms ease;
+}
+
+/* Estados por opacidade da camada colorida sobre a escura = mix(escuro, oficial, k). */
+.logoLitWhite,
+.logoBevel {
+  opacity: var(--hc-k-white, 0.1);
+}
+
+.logoLitGreen {
+  opacity: var(--hc-k-green, 0.08);
+}
+
+.logoLitName {
+  opacity: var(--hc-k-name, 0.06);
+}
+
+.logoRim {
+  opacity: var(--hc-rim, 0.28);
+}
+
+/* Sem JS (ou JS atrasado): do apagado ao energizado em 1 s a partir de 3,6 s (Seção 7.2). */
+.stage:not([data-engine]) .logoLitWhite,
+.stage:not([data-engine]) .logoBevel {
+  animation: hcLitWhite 1s ease-out 3.6s both;
+}
+
+.stage:not([data-engine]) .logoLitGreen {
+  animation: hcLitGreen 1s ease-out 3.6s both;
+}
+
+.stage:not([data-engine]) .logoLitName {
+  animation: hcLitName 1s ease-out 3.6s both;
+}
+
+.stage:not([data-engine]) .logoRim {
+  animation: hcRimOut 1s ease-out 3.6s both;
+}
+
+.stage:not([data-engine]) .indicator {
+  animation: hcFadeIn 0.4s ease-out 3.6s both;
+}
+
+@keyframes hcLitWhite {
+  from {
+    opacity: 0.1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hcLitGreen {
+  from {
+    opacity: 0.08;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hcLitName {
+  from {
+    opacity: 0.06;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hcRimOut {
+  from {
+    opacity: 0.28;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes hcFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* WebGL pronto: a peça 3D assume; o vetor some com um fade curto (sem flash). */
+.stage[data-webgl-ready] .fallbackLogo {
+  opacity: 0;
+}
+
+.webgl,
+.overlay {
+  position: absolute;
+  inset: 0;
+}
+
+.webgl :global(canvas) {
+  position: absolute;
+  display: block;
+}
+
+.overlay {
+  inset: auto;
+}
+
+.stage[data-mode="webgl"] .overlay {
+  display: none;
+}
+
+/* ---- Indicador de rolagem (Seção 1.7): trilha + pad + terminal em V, um pulso fino desce ---- */
+.indicator {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  width: 16px;
+  height: 56px;
+  margin-left: -8px;
+  opacity: 0;
+}
+
+.indicator[hidden] {
+  display: none;
+}
+
+.indicatorInner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: opacity 200ms ease;
+}
+
+.indicator[data-away="true"] .indicatorInner {
+  opacity: 0;
+}
+
+.indicatorSvg {
+  display: block;
+  width: 16px;
+  height: 56px;
+  overflow: visible;
+}
+
+.indicatorPad {
+  fill: #000;
+  stroke: #07351f;
+  stroke-width: 1;
+}
+
+.indicatorLine {
+  stroke: #07351f;
+  stroke-width: 1;
+}
+
+.indicatorV {
+  fill: none;
+  stroke: #0c5c33;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.indicatorPulse {
+  position: absolute;
+  left: 7.5px;
+  top: 6px;
+  width: 1px;
+  height: 10px;
+  background: linear-gradient(to bottom, rgba(0, 245, 116, 0), #00f574 60%, #beffdb);
+  opacity: 0;
+  animation: hcIndicatorPulse 2.8s infinite;
+}
+
+/* desce em 900 ms (sine.in) e descansa 1900 ms */
+@keyframes hcIndicatorPulse {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0);
+  }
+  4% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 1;
+  }
+  32.1% {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+}
+
+.indicatorLabel {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ds-color-text-secondary);
+  white-space: nowrap;
+}
+
+@media (max-width: 899px) {
+  .indicator {
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    transform: scale(0.8);
+    transform-origin: 50% 100%;
+  }
+}

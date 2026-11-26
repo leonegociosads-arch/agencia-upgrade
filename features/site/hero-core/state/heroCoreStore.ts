@@ -40,6 +40,11 @@ export class HeroCoreStore {
   stageVisible = false;
   /** Aba visível. */
   documentVisible = true;
+  /**
+   * Progresso de rolagem do palco (0 = topo, 1 = saiu da tela). Ponto de extensão PREPARADO para um
+   * ScrollTrigger futuro (Seção "Preparar, não implementar"): hoje nada visual depende dele.
+   */
+  scrollProgress = 0;
   /** Ciclos de montagem (diagnóstico). */
   mounts = 0;
   webglFailed = false;
