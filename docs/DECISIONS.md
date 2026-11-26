@@ -2317,3 +2317,23 @@ rodapé (compartilhados), pré-seleção de serviço no Builder e eventos `home_
 
 - `SITE_TITLE`/`SITE_DESCRIPTION` passam a citar sistemas (o resto da metadata e o JSON-LD continuam iguais).
   Sem `FAQPage` em dados estruturados (o Google restringe esse resultado; nada a ganhar agora).
+
+### Validação (26/11/2026)
+
+- `npm run lint`, `npx tsc --noEmit`, `npx vitest run` e `npm run build` (webpack): aprovados. O Next 16.4.2
+  interrompe a 1ª execução de `next dev`/`next build` com um aviso de vulnerabilidade ("Retry the same command");
+  a 2ª execução segue. Nenhuma dependência foi atualizada (fora do escopo; fica a recomendação de avaliar o
+  patch de segurança do Next em tarefa própria).
+- Playwright, Chromium (suíte completa): todos aprovados, incluindo `builder-preselection.spec.ts` e
+  `home.spec.ts` (novos). Fumaça em Firefox/WebKit/celular: a jornada até o envio falhou por limite de envio
+  de leads do backend de teste (5 a cada 10 min, em memória, compartilhado com a suíte do Chromium); num
+  servidor novo, o Firefox passa. Em WebKit e nos dois celulares emulados, a jornada para no carrossel do
+  Builder (o helper não encontra a carta "Criar um site" visível) e o login do admin no celular fica coberto
+  pelo aviso de cookies — nenhum desses arquivos mudou nesta rodada (Builder, helpers e dados idênticos ao
+  checkpoint). Ficam como pendência de infraestrutura de teste.
+- Navegador real (Chromium do Playwright, build de produção): 360, 390, 768, 1024, 1440 e 1920 sem rolagem
+  horizontal, sem erro de console nem aviso de hidratação; 18 links únicos da Home conferidos (rota 200 e
+  âncora existente); menu, Esc, FAQ (clique e teclado), "Conhecer o …", foco visível e as entradas no Builder
+  (Hero, card com pré-seleção, card de sistemas, CTA final). Único aviso: CSS de `/builder` e `/projetos`
+  pré-carregado pelo prefetch de links do Next (comportamento do framework). Safari real e celular físico não
+  foram testados.
