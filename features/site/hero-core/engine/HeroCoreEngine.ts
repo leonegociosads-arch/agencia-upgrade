@@ -255,6 +255,11 @@ export class HeroCoreEngine {
     s.top = `${box.y0}px`;
     s.width = `${box.x1 - box.x0}px`;
     s.height = `${box.y1 - box.y0}px`;
+    // Mesma pose da câmera 3D no vetor (CSS perspective = distância focal em px): na troca SVG → WebGL
+    // as silhuetas coincidem e o fade não "dobra" a logo.
+    const rig = layout.rig;
+    s.transform =
+      layout.pose === "3d" ? `perspective(${rig.focalPx.toFixed(1)}px) rotateX(${(-rig.rotationX * 180) / Math.PI}deg) rotateY(${(rig.rotationY * 180) / Math.PI}deg)` : "";
     stage.dataset.device = layout.device;
     this.el.indicator.hidden = !layout.indicatorVisible;
     // Timeline: reconstrói (comprimentos mudaram) e reposiciona a agulha em silêncio
