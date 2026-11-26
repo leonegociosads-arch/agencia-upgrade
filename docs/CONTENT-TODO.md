@@ -264,3 +264,16 @@ tela) ou simplesmente não mostra o recurso.
 - **Microcopy proposta** (não veio no briefing; confirme ou troque em `homeContent.ts`): faixa de frentes do
   Hero; "Cada caminho abre o Builder da Upgrade já na área certa…"; a dica do card de sistemas; os exemplos
   "Na prática" dos diferenciais; a descrição curta do rodapé; os textos "Situação atual" das plataformas.
+
+## 10. Hero UPGRADE CORE (26/11/2026) — microcopy e pendências
+
+- **[MICROCOPY A APROVAR] Indicador de rolagem do palco.** Hoje ele é só a trilha + pulso, **sem texto**
+  (padrão da direção de arte, Seção 1.7). Se quiser uma palavra (sugestão neutra: "Role"), defina em
+  `SCROLL_INDICATOR_LABEL` (`features/site/hero-core/components/HeroCoreStage.tsx`); o estilo já existe
+  (12 px, caixa alta, `--ds-color-text-secondary`, 12 px abaixo do "V").
+- **Alinhamento do texto da Hero no desktop:** aplicado **centralizado** no eixo da logo (recomendação da
+  direção de arte, Seção 1.6). Se preferir a coluna à esquerda também no desktop, é só remover o bloco
+  `@media (min-width: 900px)` de `.heroContent`/`.heroTitle`/… em `HeroSection.module.css`.
+- **Logo vetorial:** a Hero usa a reconstrução vetorial fiel (`docs/brand/LOGO-VECTOR.md`). Se a agência tiver
+  o arquivo vetorial original (AI/SVG/PDF), ele substitui a reconstrução e as cores calibradas do 3D devem
+  ser conferidas de novo (ΔE2000, `docs/DECISIONS.md`, "Hero Upgrade Core").

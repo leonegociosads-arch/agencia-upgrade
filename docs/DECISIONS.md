@@ -2337,3 +2337,118 @@ rodapé (compartilhados), pré-seleção de serviço no Builder e eventos `home_
   (Hero, card com pré-seleção, card de sistemas, CTA final). Único aviso: CSS de `/builder` e `/projetos`
   pré-carregado pelo prefetch de links do Next (comportamento do framework). Safari real e celular físico não
   foram testados.
+
+## Hero Upgrade Core (26/11/2026)
+
+Base: "Prompt Master V2.0" do dono (condensado na especificação de trabalho) e
+`docs/hero-core/ART-DIRECTION.md` (todos os números). Ramo `feat/hero-upgrade-core`. Módulo isolado e
+reversível em `features/site/hero-core/`; reverter = voltar `HeroSection.tsx`/`.module.css`,
+`useHeroScrollMotion.ts` e `app/page.tsx` ao commit `9349ad5`.
+
+### Arquitetura
+
+- **Config central** `config/heroCoreConfig.ts`: todos os parâmetros da Seção 8 (desktop/celular,
+  qualidades). Desvios marcados com `DESVIO:` no próprio arquivo.
+- **Layout + projeção única** `layout/stageLayout.ts`: tamanho/centro óptico do conjunto, passo P, halo,
+  zonas, e `project()` (ref px → palco) com a MESMA câmera/pose do Three.js (FOV 18°, distância que dá
+  `alturaDoConjunto` exata, rotação X 4° / Y −6°). Trilhas SVG, pulsos 2D, canvas WebGL e o vetor do
+  fallback (CSS `perspective()` = distância focal) usam essa projeção — alinhamento em qualquer tamanho.
+- **Geometria da marca** `brand/logoGeometry.ts` (sobre `upgradeLogoPaths.ts`): polígonos densos das regiões,
+  as 15 portas da Seção 2.5 encaixadas por raio na direção de aproximação (1º contato real com o contorno),
+  contornos de energia com tipo por amostra (branco / verde / petróleo).
+- **Gerador de circuitos** `circuits/generateCircuits.ts`: "propõe e valida" com semente (`upgrade-core-v1`).
+  Moldes da gramática (entrada perpendicular, jogs de 45°, variante com degrau de 90° no desktop, cantos em
+  45°), barramentos a P/2, ramais 45° para longe da logo, secundárias terminando a 1–8 × P do halo. Cada
+  trilha só entra se passar em todas as regras (ângulos, mínimos, dobras, halo só no último segmento, vão
+  do U, corte verde, respiro, indicador, faixas de borda, zonas de silêncio, folga 1 × P, zero cruzamentos).
+  Renovação gera outra secundária no mesmo slot com semente derivada.
+- **Estado** `state/heroCoreStore.ts`: singleton de módulo (sem Web Storage). Fases só para frente; relógio
+  `performance.now()` desde o 1º quadro; rolar não para o relógio; aba oculta pausa; remount/navegação
+  client-side continuam do mesmo tempo; refresh reinicia. Qualidade só desce.
+- **Energia** `energy/`: pulsos (pool fixo, Poisson, mix 55/25/15/5, cooldowns de trilha 1,6 s e de porta
+  700 ms, 40 % por borda, ondas em pool próprio) e energia da logo (luz pelos contornos reais nos dois
+  sentidos, salto do corte em 120 ms, cunha nunca acende, pontos quentes, bump de emissão por região,
+  varredura do nome). O shader dos contornos e o fallback 2D usam a mesma fórmula.
+- **Render**: trilhas em SVG (dashoffset), pulsos em Canvas 2D (pedaços ao longo das amostras + sprites
+  aditivos pré-renderizados, sem `shadowBlur`), logo em WebGL (`webgl/logoScene.ts`, `import()` dinâmico)
+  ou vetor + overlay 2D no fallback.
+- **Coreografia** `engine/introTimeline.ts`: timeline GSAP `heroCore.intro` PAUSADA (rótulos dormant,
+  transmit, converge, activate, operate; sub-timelines intro.traces/logo/contour/name). O motor faz
+  `timeline.time(relógio)` a cada quadro do `gsap.ticker` (único relógio); saltos (volta de rolagem,
+  remount, resize) usam `suppressEvents` — nada reinicia, nada dispara atrasado. Pulsos não são tweens: a
+  timeline só agenda lançamentos calculados de trás para frente a partir da chegada desejada.
+- **Motor** `engine/HeroCoreEngine.ts`: fora do React; ResizeObserver (recalcula sem reiniciar),
+  IntersectionObserver + `visibilitychange` (para o ticker fora da tela/aba oculta), qualidade adaptativa
+  (3 janelas de 2 s acima de 22 ms → desce um nível), dispose completo. Diagnóstico somente leitura em
+  `window.__heroCore()` (usado pelos testes de navegador; não há painel de ajuste).
+- **Bundle**: o motor entra por `import()` na 1ª montagem e fica em cache no módulo (remount síncrono, sem
+  quadro "apagado"); o Three.js é outro `import()`; a logo vetorial é Server Component (`app/page.tsx` passa
+  `stageLogo`), então os paths vão no HTML e não no JS inicial.
+
+### Integração na Home
+
+- `<section aria-labelledby="hero-title">` = palco (1ª tela, `clamp(520px, 100svh − header, 1120px)`,
+  `--site-header-h` medido em tempo de execução, sem pin) + bloco de texto ABAIXO (decisão do dono).
+  Texto, CTAs, efeito magnético e `trackEvent("home_hero_cta_click", …)` iguais; H1 no SSR. Desktop:
+  coluna centralizada no eixo da logo (recomendação da direção de arte); celular: à esquerda.
+- Palco `aria-hidden`, `pointer-events: none`, sem foco. Header intacto. `UpgradeLogoParticles` deixou de ser
+  usado na Hero (módulo mantido).
+- `useHeroScrollMotion` não anima mais nada (esmaecer o texto que agora entra na tela brigaria com a
+  leitura); só publica o progresso de rolagem em `heroCoreStore.scrollProgress` — ponto de extensão para o
+  ScrollTrigger futuro.
+- Mudança mínima fora da Hero: `app/page.tsx` passa a renderizar `<FallbackLogo />` e entregá-la à Hero.
+
+### Decisões e desvios de arte (com motivo)
+
+- **Sem bloom de pós-processamento.** O "bloom seletivo" virou brilho próprio das faixas de contorno
+  (perfil gaussiano de 4 px no shader, só no que está aceso acima da base) e sprites aditivos nos pontos
+  quentes. Motivo: zero passe de tela cheia, zero risco de flash de fundo, mesmo resultado só onde a arte
+  pede. Celular: brilho de 3 px.
+- **Mistura apagado → energizado perceptual:** `mix(#0B0F14, cor, k^2,2)` (em linear, k^2,2 ≈ a mistura em
+  sRGB que a Seção 4.7 descreve). Com k linear o apagado ficava cinza claro, longe de "silhueta pelo rim".
+  Paredes/bisel também escurecem com k.
+- **Cores calibradas por medição (Seção 4.3):** com os materiais nominais o verde lavava para menta
+  (ΔE2000 até 20,8) e a cunha ficava clara (6,7). Ajustes: verde com clearcoat 0,1, rugosidade 0,46 (±0,1),
+  reflexo de ambiente a 30 %, emissivo energizado 0,25 e albedo calibrado (peça superior ×0,60, inferior
+  ×0,42); cunha com albedo ×0,55 e ambiente a 25 %. Medição final (1440×900, 15 pontos: 3 por região):
+  branco 1,6–3,8; verde superior 1,8–4,9; verde inferior 0,8–6,0; cunha 1,4–1,5; nome 0,8–1,2 → **pior caso
+  6,0** (meta ≤ 6). Script: `deltae.py` na pasta de trabalho da sessão.
+- **Bisel para dentro** (`bevelOffset = −bevelSize`): a silhueta 3D continua a do vetor fiel. Cunha sem bisel
+  e recuada 0,004 (cantos agudos de 12°/20°).
+- **Zero cruzamentos** (a arte permite até 2 no desktop) — mais restritivo, mais limpo.
+- **Fração acesa do contorno** conta os corpos dos pulsos (o rastro exponencial fica abaixo de "aceso") e é
+  checada ANTES de nascer o par de pulsos: ≤ 22 % em operação, ≤ 60 % no pico. Na prática, em operação há
+  uma luz viajando por vez na maior parte do tempo.
+- **Ondas de ativação da intro** saem em 2,40 s e chegam por lado (2,70/2,76/2,82/2,88 s): a velocidade de
+  cada trilha é a necessária para isso (≥ 900 px/s).
+- **Tela baixa em paisagem (ex. 844×390):** sem indicador de rolagem e margens menores, para o nome não cair
+  abaixo de 22 px (Seção 1.2: "reduzir circuitos, nunca a logo").
+- **JS atrasado:** se a animação CSS (sem JS) já energizou a logo quando o motor monta, a intro não recomeça
+  do escuro (entra direto em operação).
+- **Qualidade reduzida:** DPR 1, 70 % das trilhas (saem secundárias), 5 pulsos sem secundários, sem
+  `RoomEnvironment`, sem renovação. A troca de bisel para 1 segmento só vale em montagens novas (não
+  reconstruímos a geometria no meio da visita).
+- **Portas com a pose 3D:** enquanto o WebGL carrega ("pending"), circuitos e vetor já usam a pose 3D — ao
+  chegar o WebGL nada muda de lugar. Só se o WebGL falhar a pose vira plana (recalcula sem reiniciar).
+
+### Validação (26/11/2026, build de produção numa cópia isolada, Chromium com GPU, DPR 1)
+
+- Capturas t = 0 / 1 / 2 / 3 / 6 s, retorno após rolar (rolagem em t ≈ 1,2 s, volta em t ≈ 4,2 s) em
+  1440×900, 1920×1080, 1366×768, 390×844 e 360×800; reduced motion; sem WebGL (`--disable-webgl`).
+- Rolar durante a intro: render para fora da tela (`running: false`), relógio continua; ao voltar mostra a
+  operação (t ≈ 4,6 s), sem intro de novo. Remount (/ → /projetos → / sem reload): t continua (6,04 → 7,37 s),
+  captura 30 ms após voltar já energizada. Resize: t e fase preservados. Aba oculta 1,5 s: relógio parado
+  (9,04 → 9,04 s), ticker parado; volta e continua.
+- Operação de 4,5 min (1440×900): pool fixo em 14 objetos, 0–7 pulsos simultâneos, 477 pulsos emitidos
+  (≈ 1,75/s), 335 chegadas, 4 renovações, 190 nós no SVG (constante), heap JS 11,0–11,9 MB após GC
+  (sem crescimento), ~60 fps, nenhum erro de página.
+- Pixels com luminância > 0,7 fora da caixa da logo: ≤ 0,011 % (meta ≤ 0,4 %).
+- JS inicial da Home: página 62 KB (19,9 KB gzip) contra 51 KB (15,7 KB gzip) antes; total inicial
+  915 KB contra 903 KB (sem gzip). Three.js (510 KB) num chunk à parte, não referenciado no HTML de `/`.
+
+### Limitações conhecidas
+
+- A medição de cor (ΔE) e de fps foi feita no Chromium desta máquina (GPU), não em aparelhos reais; o
+  celular foi emulado por viewport (sem limitação de CPU/GPU). Safari/Firefox não foram testados aqui.
+- O 3D do nome usa o mesmo desenho da reconstrução (letras com quinas vivas); não houve fonte original.
+- A cor calibrada depende da iluminação da Seção 4.4: mexer em key/exposição/ambiente pede nova medição.
