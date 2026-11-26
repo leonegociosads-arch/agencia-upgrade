@@ -1,0 +1,9 @@
+// usage: node render.js jobs.json   (jobs: [{svg: "<svg...>", out: "path.png"}])
+const { Resvg } = require('@resvg/resvg-js');
+const fs = require('fs');
+const jobs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+for (const j of jobs) {
+  const r = new Resvg(j.svg, { fitTo: { mode: 'original' }, background: 'rgba(0,0,0,1)', shapeRendering: 2 });
+  fs.writeFileSync(j.out, r.render().asPng());
+}
+console.log('rendered', jobs.length);
