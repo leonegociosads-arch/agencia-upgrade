@@ -8,7 +8,8 @@ import type { ServiceId } from "@/features/builder/types";
  * type-safe e `trackEvent("service_selected", { foo: 1 })` é um erro de compilação — ver
  * `lib/analytics/events.typecheck.ts` para a prova em tempo de compilação (TESTE 20 do briefing).
  *
- * Deliberadamente PEQUENO (12 eventos, não os ~14 sugeridos no briefing):
+ * Deliberadamente PEQUENO (12 eventos do funil, não os ~14 sugeridos no briefing; mais os 8 eventos
+ * `home_*` de engajamento da nova Home, 26/11/2026):
  * - `question_answered` foi avaliado e NÃO implementado — ver `docs/ANALYTICS.md`, Seção
  *   "Eventos avaliados e não implementados", para a análise completa de custo x benefício.
  * - `service_started` foi avaliado e considerado semanticamente igual a `service_selected` neste
@@ -43,7 +44,41 @@ export interface AnalyticsEventMap {
    * ação do administrador, não do visitante — disparar este mesmo evento por lá misturaria o funil
    * público com uma ação interna (o próprio briefing pede para não misturar). */
   whatsapp_clicked: Record<string, never>;
+  /*
+   * Eventos da Home (nova Home, 26/11/2026 — `docs/ANALYTICS-EVENTS.md`). Regra: UM clique = UM
+   * evento (nunca dois nomes para o mesmo clique). Propriedades só com ids fixos de seção/CTA; nada de
+   * dado pessoal nem texto digitado.
+   */
+  /** CTAs do Hero: "Começar meu projeto" (Builder) e "Explorar projetos" (portfólio). */
+  home_hero_cta_click: { cta: HomeHeroCta };
+  /** Card de "O que você quer tirar do papel?" (o caminho escolhido, não um serviço do Builder). */
+  home_service_select: { path: HomeServicePath };
+  /** CTA de um case (ou o link geral "Ver todos os projetos"). */
+  home_portfolio_click: { project: HomePortfolioTarget };
+  /** CTA "Conhecer o …" de uma plataforma própria. */
+  home_platform_click: { platform: HomePlatformId };
+  /** A seção do Security Control apareceu na tela (no máximo uma vez por carregamento da Home). */
+  home_security_view: Record<string, never>;
+  /** Entradas no Builder que não têm evento próprio: CTA do cabeçalho (na Home) e CTA do processo. */
+  home_builder_start: { source: HomeBuilderSource };
+  /** "Fale com a Upgrade" do CTA final quando o canal configurado é o WhatsApp. */
+  home_whatsapp_click: Record<string, never>;
+  /** CTA final: "Montar meu Upgrade" ou o contato direto por um canal que não é o WhatsApp. */
+  home_final_cta_click: { cta: HomeFinalCta };
 }
+
+export const HOME_HERO_CTAS = ["start_project", "explore_projects"] as const;
+export type HomeHeroCta = (typeof HOME_HERO_CTAS)[number];
+export const HOME_SERVICE_PATHS = ["site", "sistemas", "trafego", "design"] as const;
+export type HomeServicePath = (typeof HOME_SERVICE_PATHS)[number];
+export const HOME_PORTFOLIO_TARGETS = ["sm-design", "kai-hikari", "mzr-grafix", "all"] as const;
+export type HomePortfolioTarget = (typeof HOME_PORTFOLIO_TARGETS)[number];
+export const HOME_PLATFORM_IDS = ["upgrade-negocios", "prospekta"] as const;
+export type HomePlatformId = (typeof HOME_PLATFORM_IDS)[number];
+export const HOME_BUILDER_SOURCES = ["header", "process"] as const;
+export type HomeBuilderSource = (typeof HOME_BUILDER_SOURCES)[number];
+export const HOME_FINAL_CTAS = ["builder", "contact"] as const;
+export type HomeFinalCta = (typeof HOME_FINAL_CTAS)[number];
 
 export type AnalyticsEventName = keyof AnalyticsEventMap;
 
@@ -62,6 +97,14 @@ export const EVENT_CATEGORIES: Record<AnalyticsEventName, AnalyticsEventCategory
   lead_submitted: "conversion",
   lead_submit_failed: "conversion",
   whatsapp_clicked: "internal",
+  home_hero_cta_click: "engagement",
+  home_service_select: "engagement",
+  home_portfolio_click: "engagement",
+  home_platform_click: "engagement",
+  home_security_view: "engagement",
+  home_builder_start: "engagement",
+  home_whatsapp_click: "engagement",
+  home_final_cta_click: "engagement",
 };
 
 const serviceIdSchema = z.enum(["site", "trafego", "design"]);
@@ -91,6 +134,14 @@ export const EVENT_PROPERTIES_SCHEMAS = {
   }),
   lead_submit_failed: z.strictObject({ errorCategory: z.enum(["validation", "persistence", "unknown"]) }),
   whatsapp_clicked: emptyPropertiesSchema,
+  home_hero_cta_click: z.strictObject({ cta: z.enum(HOME_HERO_CTAS) }),
+  home_service_select: z.strictObject({ path: z.enum(HOME_SERVICE_PATHS) }),
+  home_portfolio_click: z.strictObject({ project: z.enum(HOME_PORTFOLIO_TARGETS) }),
+  home_platform_click: z.strictObject({ platform: z.enum(HOME_PLATFORM_IDS) }),
+  home_security_view: emptyPropertiesSchema,
+  home_builder_start: z.strictObject({ source: z.enum(HOME_BUILDER_SOURCES) }),
+  home_whatsapp_click: emptyPropertiesSchema,
+  home_final_cta_click: z.strictObject({ cta: z.enum(HOME_FINAL_CTAS) }),
 } satisfies { [K in AnalyticsEventName]: z.ZodType<AnalyticsEventMap[K]> };
 
 export const ANALYTICS_EVENT_NAMES = Object.keys(EVENT_PROPERTIES_SCHEMAS) as AnalyticsEventName[];

@@ -5,7 +5,15 @@ import { useBuilder } from "./BuilderContext";
 import { useLeadDraft } from "@/features/lead/state/LeadContext";
 import { clearBuilderSession, loadBuilderSession, saveBuilderSession } from "@/lib/persistence/builderSession";
 import { getOrCreateAnalyticsSession, resetAnalyticsSession } from "@/lib/analytics/session";
-import { trackFunnelMilestone } from "@/lib/analytics/trackEvent";
+import { trackEvent, trackFunnelMilestone } from "@/lib/analytics/trackEvent";
+import { initialBuilderState } from "./builderReducer";
+import {
+  SERVICE_PRESELECTION_PARAM,
+  parseServicePreselection,
+  resolveServicePreselection,
+  withoutServicePreselectionParam,
+} from "../logic/servicePreselection";
+import type { ServiceId } from "../types";
 
 /**
  * A partir da Fase 17, o `sessionId` do Builder não é mais gerado por conta própria — vem de
@@ -51,7 +59,9 @@ const RESTORED_BANNER_MS = 4000;
  * Provider só para isso.
  */
 export function useBuilderSessionPersistence() {
-  const { state, hydrateSession, resetBuilder } = useBuilder();
+  const { state, hydrateSession, resetBuilder, startNewService } = useBuilder();
+  const preselectionRef = useRef<ServiceId | null | undefined>(undefined);
+  const preselectionTrackedRef = useRef(false);
   const { leadDraft, updateLeadDraft, resetLeadDraft } = useLeadDraft();
 
   const [isHydrating, setIsHydrating] = useState(true);
@@ -86,11 +96,34 @@ export function useBuilderSessionPersistence() {
     // vez por sessão, mesmo com múltiplos refreshes dentro do mesmo fluxo.
     trackFunnelMilestone("builder_started", {});
 
+    // Pré-seleção vinda de um card da Home (`/builder?servico=trafego`). Lida uma vez, aqui, porque só
+    // depois de saber o que foi restaurado dá para decidir sem atrapalhar um projeto em andamento
+    // (regras em `logic/servicePreselection.ts`). O parâmetro sai da URL logo em seguida.
+    // Guardado num ref: no modo estrito do React (desenvolvimento) este efeito roda duas vezes, e a
+    // segunda já encontra a URL limpa — o pedido original continua valendo, sem disparar o evento duas vezes.
+    if (preselectionRef.current === undefined) {
+      preselectionRef.current = parseServicePreselection(currentLocation().searchParams.get(SERVICE_PRESELECTION_PARAM));
+    }
+    const requestedService = preselectionRef.current;
+    const cleanUrl = withoutServicePreselectionParam(window.location.pathname, window.location.search, window.location.hash);
+    if (cleanUrl) window.history.replaceState(window.history.state, "", cleanUrl);
+    function applyPreselection(restored: Parameters<typeof resolveServicePreselection>[1]) {
+      const serviceId = resolveServicePreselection(requestedService, restored);
+      if (!serviceId) return;
+      // Mesmo par de chamadas do clique no card do Builder (`ServiceSelector.handleSelect`).
+      if (!preselectionTrackedRef.current) {
+        preselectionTrackedRef.current = true;
+        trackEvent("service_selected", { serviceId });
+      }
+      startNewService(serviceId);
+    }
+
     const result = loadBuilderSession();
     if (result.status === "ok") {
       setSessionId(analyticsSession.sessionId);
       hydrateSession(result.session.builder);
       updateLeadDraft(result.session.leadDraft);
+      applyPreselection(result.session.builder);
       setJustRestored(true);
       const bannerTimeout = setTimeout(() => setJustRestored(false), RESTORED_BANNER_MS);
       hasHydratedRef.current = true;
@@ -99,6 +132,7 @@ export function useBuilderSessionPersistence() {
     }
 
     setSessionId(analyticsSession.sessionId);
+    applyPreselection(initialBuilderState);
     hasHydratedRef.current = true;
     setIsHydrating(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- roda só na montagem, de propósito.

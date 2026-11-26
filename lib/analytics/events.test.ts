@@ -36,9 +36,22 @@ describe("Contrato de eventos de analytics (Fase 17)", () => {
     expect(EVENT_PROPERTIES_SCHEMAS.lead_submit_failed.safeParse({ errorCategory: "validation" }).success).toBe(true);
   });
 
-  it("isKnownEventName aceita só os 12 nomes declarados", () => {
+  it("isKnownEventName aceita só os 20 nomes declarados (12 do funil + 8 da Home)", () => {
     expect(isKnownEventName("page_view")).toBe(true);
+    expect(isKnownEventName("home_service_select")).toBe(true);
     expect(isKnownEventName("evento_inventado")).toBe(false);
-    expect(ANALYTICS_EVENT_NAMES).toHaveLength(12);
+    expect(ANALYTICS_EVENT_NAMES).toHaveLength(20);
+  });
+
+  it("eventos da Home aceitam só ids fixos e recusam qualquer campo extra (nada de dado pessoal)", () => {
+    expect(EVENT_PROPERTIES_SCHEMAS.home_service_select.safeParse({ path: "sistemas" }).success).toBe(true);
+    expect(EVENT_PROPERTIES_SCHEMAS.home_service_select.safeParse({ path: "outro" }).success).toBe(false);
+    expect(EVENT_PROPERTIES_SCHEMAS.home_portfolio_click.safeParse({ project: "mzr-grafix" }).success).toBe(true);
+    expect(EVENT_PROPERTIES_SCHEMAS.home_platform_click.safeParse({ platform: "prospekta", email: "a@b.c" }).success).toBe(false);
+    expect(EVENT_PROPERTIES_SCHEMAS.home_security_view.safeParse({}).success).toBe(true);
+    expect(EVENT_PROPERTIES_SCHEMAS.home_builder_start.safeParse({ source: "header" }).success).toBe(true);
+    expect(EVENT_PROPERTIES_SCHEMAS.home_final_cta_click.safeParse({ cta: "contact" }).success).toBe(true);
+    expect(EVENT_PROPERTIES_SCHEMAS.home_hero_cta_click.safeParse({ cta: "start_project" }).success).toBe(true);
+    expect(EVENT_PROPERTIES_SCHEMAS.home_whatsapp_click.safeParse({ phone: "5511" }).success).toBe(false);
   });
 });
