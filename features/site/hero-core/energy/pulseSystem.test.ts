@@ -3,7 +3,7 @@ import { computeStageLayout } from "../layout/stageLayout";
 import { generateCircuits } from "../circuits/generateCircuits";
 import { createRng } from "../circuits/prng";
 import { HERO_CORE_CONFIG } from "../config/heroCoreConfig";
-import { PulseSystem, type ArrivalEvent } from "./pulseSystem";
+import { PulseSystem, poolCapacity, type ArrivalEvent } from "./pulseSystem";
 import { LogoEnergy, pulseIntensity } from "./logoEnergy";
 
 const layout = computeStageLayout({ stageW: 1440, stageH: 832, viewportW: 1440, viewportH: 900, pose: "3d" });
@@ -24,6 +24,7 @@ function simulate(seconds: number, seed = 7, dt = 1 / 60) {
   sys.ambientEnabled = true;
   const emissions: Array<{ t: number; side: string; trace: string }> = [];
   let maxActive = 0;
+  let maxInTransit = 0;
   let emptyFrames = 0;
   let frames = 0;
   for (let t = 0; t < seconds; t += dt) {
@@ -39,19 +40,26 @@ function simulate(seconds: number, seed = 7, dt = 1 / 60) {
     }
     sys.update(dt);
     maxActive = Math.max(maxActive, sys.pool.activeCount);
+    let inTransit = 0;
+    sys.pool.forEachActive((p) => {
+      if (!p.arrived) inTransit++;
+    });
+    maxInTransit = Math.max(maxInTransit, inTransit);
     if (t > 3) {
       frames++;
       if (sys.pool.activeCount === 0) emptyFrames++;
     }
   }
-  return { sys, arrivals, arrivalTimes, emissions, maxActive, emptyShare: emptyFrames / Math.max(1, frames) };
+  return { sys, arrivals, arrivalTimes, emissions, maxActive, maxInTransit, emptyShare: emptyFrames / Math.max(1, frames) };
 }
 
 describe("PulseSystem — emissão aleatória e contínua (P0.3)", () => {
   it("5 minutos: nunca passa do máximo, pool fixo, taxa ≈ a configurada, chegadas contínuas", () => {
-    const { sys, arrivals, arrivalTimes, maxActive, emptyShare } = simulate(300);
-    expect(maxActive).toBeLessThanOrEqual(LIM.max);
-    expect(sys.pool.allocated).toBe(LIM.max);
+    const { sys, arrivals, arrivalTimes, maxActive, maxInTransit, emptyShare } = simulate(300);
+    // o máximo vale para feixes A CAMINHO; os que já chegaram ficam no pool só enquanto o rastro se apaga
+    expect(maxInTransit).toBeLessThanOrEqual(LIM.max);
+    expect(maxActive).toBeLessThanOrEqual(poolCapacity(LIM.max));
+    expect(sys.pool.allocated).toBe(poolCapacity(LIM.max));
     const rate = sys.emitted / 300;
     expect(rate).toBeGreaterThan(LIM.rate * 0.6);
     expect(rate).toBeLessThanOrEqual(LIM.rate * 1.15);

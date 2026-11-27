@@ -127,8 +127,8 @@ export class PulseCanvas {
     // dentro da logo — `gradientRun` corta o que passou do fim —, enquanto a intensidade cai aos poucos
     // até zerar quando o rastro inteiro entrou. Antes o corpo parava cheio na ponta e sumia de uma vez.
     const head = p.s;
-    const residTau = C.trace.residualTauMs / 1000;
-    const trail = p.type === "secondary" ? p.trail : Math.max(p.trail, p.speed * residTau * 2);
+    const residDur = C.trace.residualDurationMs / 1000;
+    const trail = p.type === "secondary" ? p.trail : Math.max(p.trail, p.speed * residDur);
     const e = energy * Math.min(1.25, p.boost) * drainFactor(p.s - L, p.length + trail);
     if (e <= 0) return;
     if (p.type === "secondary") {
@@ -140,7 +140,7 @@ export class PulseCanvas {
     const spec = p.type === "thin" ? C.pulse.thin : p.type === "long" ? C.pulse.long : C.pulse.data;
     // corpo: núcleo → corpo
     this.gradientRun(path, head, p.length, (k) => rgba(mix(CORE, BODY, k), spec.bodyAlpha * e * (1 - 0.35 * k)), bw, 4 * this.chunkScale);
-    // rastro: max(rastro do tipo, residual 0,25·e^(−Δt/τ))
+    // rastro: max(rastro do tipo, residual α·(1 − Δt/duração)^curva) — some suave até zero no fim
     if (trail > 0) {
       this.gradientRun(
         path,
@@ -149,11 +149,13 @@ export class PulseCanvas {
         (k) => {
           const d = k * trail;
           const own = p.trail > 0 ? spec.trailAlpha * Math.max(0, 1 - d / p.trail) : 0;
-          const resid = C.trace.residualAlpha * Math.exp(-(d / p.speed) / residTau);
+          const x = Math.min(1, d / p.speed / residDur);
+          const resid = C.trace.residualAlpha * Math.pow(1 - x, C.trace.residualCurve);
           return own >= resid ? rgba(BODY, own * e) : rgba(RESID, resid * e);
         },
         bw,
-        8 * this.chunkScale,
+        // ~40 degraus no rastro inteiro (o rastro mais longo não multiplica os `stroke()`)
+        Math.max(8, trail / 40) * this.chunkScale,
       );
     }
   }

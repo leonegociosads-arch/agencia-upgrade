@@ -71,6 +71,14 @@ function resetPulse(p: Pulse) {
   p.boost = 1;
 }
 
+/**
+ * Vagas do pool = feixes a caminho + folga para os que já chegaram e estão com o rastro se apagando
+ * (~1,3 s): o limite de simultâneos vale para quem ainda vai chegar (`sideCount`).
+ */
+export function poolCapacity(maxConcurrent: number): number {
+  return Math.ceil(maxConcurrent * 1.6);
+}
+
 export class PulseSystem {
   readonly pool: ObjectPool<Pulse>;
   private set: CircuitSet | null = null;
@@ -98,12 +106,12 @@ export class PulseSystem {
     private readonly onArrival: (e: ArrivalEvent) => void,
   ) {
     this.params = params;
-    this.pool = new ObjectPool(params.maxConcurrent, makePulse, resetPulse);
+    this.pool = new ObjectPool(poolCapacity(params.maxConcurrent), makePulse, resetPulse);
   }
 
   setParams(params: PulseParams) {
     this.params = params;
-    this.pool.setCapacity(params.maxConcurrent);
+    this.pool.setCapacity(poolCapacity(params.maxConcurrent));
   }
 
   /** Troca o conjunto de trilhas (resize/renovação). Pulsos em trilhas que deixaram de existir saem. */
@@ -151,7 +159,8 @@ export class PulseSystem {
   private sideCount(side: Edge): number {
     let n = 0;
     this.pool.forEachActive((p) => {
-      if (p.trace?.side === side) n++;
+      // só os que ainda vão chegar: o rastro que está se apagando não ocupa a vaga de um feixe novo
+      if (p.trace?.side === side && !p.arrived) n++;
     });
     return n;
   }
@@ -299,7 +308,7 @@ export class PulseSystem {
       }
       // Some só quando o rastro inteiro (inclusive o residual que o canvas desenha) já escoou para
       // dentro do fim — o canvas leva a intensidade a zero nesse mesmo ponto (`drainFactor`).
-      const trail = p.type === "secondary" ? p.trail : Math.max(p.trail, p.speed * (C.trace.residualTauMs / 1000) * 2);
+      const trail = p.type === "secondary" ? p.trail : Math.max(p.trail, p.speed * (C.trace.residualDurationMs / 1000));
       if (p.s - p.length - trail > L) this.pool.release(p);
     });
   }

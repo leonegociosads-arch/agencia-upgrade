@@ -2677,3 +2677,12 @@ Pedidos do dono depois do deploy da v3. Editado direto (sem agentes, a pedido de
 ### Testes
 - **Teste do gerador:** o teste de determinismo ganhou prazo de 30 s. Ele faz duas gerações completas (~2 s cada em 1920×1080) e estourava o limite de 5 s com a suíte em paralelo.
 - **Testes do store:** usam os marcos da config em vez de números fixos.
+
+### v5 (27/11/2026): rastro mais longo
+- O dono pediu um rastro que dure de 1 a 1,5 s e vá desaparecendo.
+- O residual passou da exponencial (τ 500 ms, sumia em cerca de 0,5 s) para uma **duração fixa de 1,3 s**:
+  - curva `(1 − x)^1,6` até zero;
+  - alfa 0,25 → 0,3;
+  - config `trace.residualDurationMs` / `residualCurve`.
+- O rastro inteiro é desenhado em cerca de 40 degraus. Com isso, um rastro mais longo não multiplica os `stroke()`.
+- **Limite de simultâneos:** passou a valer só para os feixes A CAMINHO (`sideCount` ignora os que já chegaram). O pool ganhou folga de 1,6× (`poolCapacity`) para os rastros que ainda se apagam. Sem isso, a densidade de feixes cairia.

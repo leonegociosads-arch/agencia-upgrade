@@ -117,8 +117,13 @@ export const HERO_CORE_CONFIG = {
     colorBase: "#07351F",
     alpha: 0.6,
     residualColor: "#00D85A",
-    residualAlpha: 0.25,
-    residualTauMs: 500,
+    residualAlpha: 0.3,
+    /**
+     * Dono (27/11): rastro mais longo — cada ponto da trilha fica aceso ~1,3 s depois que a cabeça
+     * passa e vai sumindo suave até zero (curva (1−x)^1,6). Antes: exponencial τ 500 ms (sumia em ~0,5 s).
+     */
+    residualDurationMs: 1300,
+    residualCurve: 1.6,
   },
   pad: { diameterPx: { desktop: 5, mobile: 4 } as Pair<number> },
 
