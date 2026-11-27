@@ -715,6 +715,7 @@ function* generateOnce(layout: StageLayout, options: GenerateOptions, variant: n
   const maxBends = pick(C.trace.maxBends, device);
   const obstacles = getStageObstacles(layout);
   const { grid, work } = getGrid(layout, seed);
+  yield;
   const validator = new Validator(layout, obstacles, maxBends);
   const rng = createRng(`${seed}|${device}|${Math.round(layout.width)}x${Math.round(layout.height)}|v${variant}`);
   const radius = C.trace.bendRadius * P;
@@ -722,7 +723,7 @@ function* generateOnce(layout: StageLayout, options: GenerateOptions, variant: n
   work.resetCommitted();
 
   // ---- Portas e raios reservados ----
-  const ports = planPorts(layout, obstacles, rng);
+  const ports: PortPlan[] = yield* planPorts(layout, obstacles, rng);
   yield;
   for (const p of ports) for (const n of rayNodes(layout, grid, p, C.router.corridor * P)) ctx.reserved.set(n, p.bus);
 

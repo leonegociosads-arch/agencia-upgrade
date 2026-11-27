@@ -146,7 +146,7 @@ interface Candidate {
 }
 
 /** Portas do palco, por faixa, já com barramentos. Determinístico (mesma semente, mesmo palco). */
-export function planPorts(layout: StageLayout, obstacles: StageObstacles, rng: Rng): PortPlan[] {
+export function* planPorts(layout: StageLayout, obstacles: StageObstacles, rng: Rng): Generator<void, PortPlan[], void> {
   const sub = layout.sub;
   const P = layout.pitch;
   const geo = getLogoGeometry();
@@ -154,6 +154,7 @@ export function planPorts(layout: StageLayout, obstacles: StageObstacles, rng: R
   const plans: PortPlan[] = [];
 
   for (const band of C.layout.portBands) {
+    yield;
     const caps = layout.portCaps.get(band.id);
     if (!caps || caps.cap <= 0) continue;
     const spec = APPROACH[band.approach];

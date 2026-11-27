@@ -56,6 +56,28 @@ cunha / respiro, só 0°/45°/90°, pose fixa, persistência, passagem para o te
 
 ---
 
+## Revisão v3 de 27/11/2026 — trilha sem brilho parado e o dobro de novo
+
+Pedido do dono (gostou da v2): (1) **remover o trecho aceso junto à logo** — a trilha inteira fica
+semi-apagada e só os feixes de luz a acendem; (2) **dobrar de novo** as trilhas, com **caminhos mais
+complexos e mais curvas**. Esta tabela vale por cima da de 26/11 e das seções abaixo:
+
+| Seção | v2 | v3 | Por quê |
+|---|---|---|---|
+| 2.3 Espessura/cor/opacidade | alimentadora 1,25 px α 0,55→0,75; secundária 1,0 px α 0,6; ramal α 0,45; **trecho energizado** (últimos 3 × P, `#0C5C33`, 1,5 px) e **dedo de contato** (0,5 × P, 2 px) sempre acesos | **uma** trilha estrutural para tudo: `#07351F`, 1,0 px (celular 0,8), α 0,6, do começo ao fim; sem trecho energizado nem dedo de contato | o dono via a ponta "mais grossa e mais acesa" antes da luz chegar |
+| 2.4/5 Portas em repouso | ponto quente 0,10 (respirando nas alimentadas) | **apagado**; acende só na chegada (≈ 650 ms) | nenhum brilho parado na ponta |
+| 2.1 Grade | P = conjunto/16 (desktop), /20 (celular), mínimo 14 px | **/26 e /28, mínimo 10 px** (1440: P 14; 390: P 12) | cabe o dobro de linhas por faixa e de corredores |
+| 2.5/2.7 Portas e contagem | ~32 desktop / ~20 celular | **47–63 desktop** (1280×720 é o mais apertado), **44 tablet, 36–40 celular, 32 paisagem**; barramentos de até 5 linhas | pedido do dono (2× de novo); o máximo que coube com qualidade |
+| 2.2 Dobras | ≤ 6 / 4 | **≤ 10 / 7**; média 3–5,6 no desktop | caminhos mais complexos |
+| 2.6/2.9 Desvios | ruído 0,45 (manchas de 5 × P), 5 componentes, desvio intermediário 35 % | ruído 1,3 (3,5 × P), **9 componentes**, desvio 60 %, inícios mais longe da linha da porta | mais curvas e contornos |
+| 3.2 Limites de pulsos | desktop 24 / 3,4 por s; celular 12 / 2,6 | **desktop 40 / 6,0; xl 44 / 6,4; notebook 36 / 5,6; tablet 28 / 5,0; celular 20 / 4,4; pequeno 18 / 4,0; reduzido 12 / 2,0** | proporcional ao número de trilhas; continua aleatório por trilha, sem ondas, com equilíbrio entre bordas |
+
+**Mantido:** a reação da logo à chegada (ponto quente + lampejo breve) — sem rastro parado; o rastro
+residual do pulso acompanha o pulso e some quando ele passa. Logo dominante, 0/45/90°, zero cruzamentos,
+nada no vão do U / corte / cunha / respiro.
+
+---
+
 ## 0. Medidas da marca (tiradas do PNG oficial, 1254 × 1254 px)
 
 Medidas feitas por amostragem de pixels em `logo-oficial-com-nome.png`. São **alvos de conferência**;
