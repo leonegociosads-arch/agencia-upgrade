@@ -84,6 +84,10 @@ export interface RouteRequest {
   readonly startRun: number;
   readonly goals: ReadonlyMap<number, RouteGoal>;
   readonly bus: string;
+  /**
+   * Segmentos TEMPORÁRIOS só desta busca (ex.: 1ª perna de um desvio). As trilhas já aceitas ficam
+   * carimbadas de forma incremental na grade (`RouterWork.commitSegs`) — não são recarimbadas a cada busca.
+   */
   readonly segs: readonly RouteSeg[];
   /** Nós reservados (raios das portas, vias) → dono; bloqueados para quem não é `bus` nem `owner`. */
   readonly reserved?: ReadonlyMap<number, string>;
@@ -125,6 +129,16 @@ export class RouterWork {
   /** 1 = alcançável a partir dos objetivos (preenchimento de `reachable`). */
   reach: Uint8Array;
   private queue: Int32Array;
+  /**
+   * Folgas PERSISTENTES das trilhas aceitas (carimbo incremental — v3: com ~60 trilhas, recarimbar
+   * tudo a cada busca custava ~1/3 do roteamento): distância à trilha mais próxima, o barramento dela
+   * e a distância à mais próxima de OUTRO barramento (aproximação conservadora).
+   */
+  private pAll: Float32Array;
+  private pSecond: Float32Array;
+  private pBus: Int32Array;
+  private pDiag: Uint8Array;
+  private readonly busIds = new Map<string, number>();
   private gen = 0;
   private heapF = new Float64Array(4096);
   private heapS = new Int32Array(4096);
@@ -144,6 +158,74 @@ export class RouterWork {
     this.pen = new Float32Array(n);
     this.reach = new Uint8Array(n);
     this.queue = new Int32Array(n);
+    this.pAll = new Float32Array(n);
+    this.pSecond = new Float32Array(n);
+    this.pBus = new Int32Array(n);
+    this.pDiag = new Uint8Array(n);
+    this.resetCommitted();
+  }
+
+  /** Zera as trilhas aceitas (início de cada geração/variante). */
+  resetCommitted() {
+    this.pAll.fill(Infinity);
+    this.pSecond.fill(Infinity);
+    this.pBus.fill(-1);
+    this.pDiag.fill(0);
+    this.busIds.clear();
+  }
+
+  busIndex(bus: string): number {
+    let id = this.busIds.get(bus);
+    if (id === undefined) {
+      id = this.busIds.size;
+      this.busIds.set(bus, id);
+    }
+    return id;
+  }
+
+  /** Carimba segmentos aceitos nas folgas persistentes. `reach` = raio de influência (≈ 1,05 × P). */
+  commitSegs(segs: readonly RouteSeg[], reach: number) {
+    const g = this.grid;
+    for (const s of segs) {
+      const b = this.busIndex(s.bus);
+      const i0 = Math.max(0, Math.floor((Math.min(s.ax, s.bx) - reach) / g.sub));
+      const i1 = Math.min(g.ni - 1, Math.ceil((Math.max(s.ax, s.bx) + reach) / g.sub));
+      const j0 = Math.max(0, Math.floor((Math.min(s.ay, s.by) - reach) / g.sub));
+      const j1 = Math.min(g.nj - 1, Math.ceil((Math.max(s.ay, s.by) + reach) / g.sub));
+      for (let j = j0; j <= j1; j++) {
+        const y = j * g.sub;
+        for (let i = i0; i <= i1; i++) {
+          const d = pointSegDistance(i * g.sub, y, s.ax, s.ay, s.bx, s.by);
+          if (d > reach) continue;
+          const n = j * g.ni + i;
+          if (this.pBus[n] === b) {
+            if (d < this.pAll[n]) this.pAll[n] = d;
+          } else if (d < this.pAll[n]) {
+            // novo mais próximo de outro barramento: o antigo vira candidato a "segundo"
+            this.pSecond[n] = Math.min(this.pSecond[n], this.pAll[n]);
+            this.pAll[n] = d;
+            this.pBus[n] = b;
+          } else if (d < this.pSecond[n]) this.pSecond[n] = d;
+        }
+      }
+      stampDiag(this.pDiag, g, s);
+    }
+  }
+
+  /** Folgas desta busca a partir das persistentes (rápido: sem percorrer segmentos). */
+  loadClearance(bus: string) {
+    const q = this.busIds.get(bus) ?? -2;
+    const n = this.pAll.length;
+    for (let k = 0; k < n; k++) {
+      if (this.pBus[k] === q) {
+        this.dSame[k] = this.pAll[k];
+        this.dOther[k] = this.pSecond[k];
+      } else {
+        this.dOther[k] = this.pAll[k];
+        this.dSame[k] = Infinity;
+      }
+    }
+    this.diag.set(this.pDiag);
   }
 
   /**
@@ -257,13 +339,24 @@ export function pointSegDistance(px: number, py: number, ax: number, ay: number,
   return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 }
 
-/** Carimba, para esta busca, a distância de cada nó aos segmentos já roteados (por barramento). */
+function stampDiag(diag: Uint8Array, g: RouterGrid, s: RouteSeg) {
+  const dx = s.bx - s.ax;
+  const dy = s.by - s.ay;
+  if (Math.abs(dx) <= 1e-3 || Math.abs(dy) <= 1e-3) return;
+  const steps = Math.max(1, Math.round(Math.abs(dx) / g.sub));
+  const bit = dx * dy > 0 ? 1 : 2;
+  for (let k = 0; k < steps; k++) {
+    const ci = Math.floor((s.ax + (dx * (k + 0.5)) / steps) / g.sub);
+    const cj = Math.floor((s.ay + (dy * (k + 0.5)) / steps) / g.sub);
+    if (ci >= 0 && cj >= 0 && ci < g.ni && cj < g.nj) diag[cj * g.ni + ci] |= bit;
+  }
+}
+
+/** Folgas desta busca: as persistentes + os segmentos temporários do pedido. */
 function stampClearance(w: RouterWork, req: Pick<RouteRequest, "segs" | "bus" | "pitch">) {
   const g = w.grid;
   const reach = req.pitch * 1.05;
-  w.dOther.fill(Infinity);
-  w.dSame.fill(Infinity);
-  w.diag.fill(0);
+  w.loadClearance(req.bus);
   for (const s of req.segs) {
     const same = s.bus === req.bus;
     const arr = same ? w.dSame : w.dOther;
@@ -340,7 +433,7 @@ export function route(w: RouterWork, req: RouteRequest): RouteResult | null {
   }
   if (gx0 === Infinity) return null;
   const diagLen = sub * Math.SQRT2;
-  const H_WEIGHT = 1.5;
+  const H_WEIGHT = 2.2;
   const h = (n: number) => {
     const x = (n % ni) * sub;
     const y = ((n - (n % ni)) / ni) * sub;

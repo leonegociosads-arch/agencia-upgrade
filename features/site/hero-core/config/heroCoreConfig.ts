@@ -90,14 +90,15 @@ export const HERO_CORE_CONFIG = {
 
   /** Seção 2.1–2.4. */
   grid: {
-    pitchDivisor: { desktop: 16, mobile: 20 } as Pair<number>,
-    pitchMinPx: 14,
+    /** v3 (dono, 27/11: dobrar de novo): grade mais fina — P = conjunto/26 (desktop) e /28 (celular). */
+    pitchDivisor: { desktop: 26, mobile: 28 } as Pair<number>,
+    pitchMinPx: 10,
     pitchMaxPx: 28,
   },
   trace: {
     bendRadius: 0.25, // × P
     /** DESVIO (P0, pedido do dono): 3/2 → 6/4 dobras — roteamento de placa real, com desvios. */
-    maxBends: { desktop: 6, mobile: 4 } as Pair<number>,
+    maxBends: { desktop: 10, mobile: 7 } as Pair<number>,
     minSegment: 2, // × P
     minSegmentAfterBend: 1.0, // × P
     minLeadIn: 2, // × P antes da 1ª dobra
@@ -145,19 +146,22 @@ export const HERO_CORE_CONFIG = {
      * y 355–412), curva inferior direita (45°), base das letras (y ≈ 990) e pontas do nome.
      */
     portBands: [
-      { id: "Lw", approach: "fromLeft", box: [395, 345, 426, 730], cap: { desktop: 10, tablet: 5, mobile: 3, landscape: 5 }, bus: { desktop: 3, tablet: 2, mobile: 2, landscape: 3 } },
-      { id: "Lt", approach: "fromTop", box: [408, 330, 548, 410], cap: { desktop: 3, tablet: 2, mobile: 3, landscape: 1 }, bus: { desktop: 3, tablet: 2, mobile: 3, landscape: 1 } },
-      { id: "Lc", approach: "fromBottomLeft", box: [398, 670, 470, 790], cap: { desktop: 2, tablet: 1, mobile: 1, landscape: 1 }, bus: { desktop: 2, tablet: 1, mobile: 1, landscape: 1 } },
-      { id: "Gt", approach: "fromTop", box: [712, 174, 886, 292], cap: { desktop: 6, tablet: 3, mobile: 5, landscape: 2 }, bus: { desktop: 3, tablet: 2, mobile: 2, landscape: 2 } },
-      { id: "Gr", approach: "fromRight", box: [884, 176, 900, 352], cap: { desktop: 5, tablet: 3, mobile: 1, landscape: 3 }, bus: { desktop: 3, tablet: 2, mobile: 2, landscape: 3 } },
-      { id: "Gl", approach: "fromRight", box: [878, 416, 900, 700], cap: { desktop: 8, tablet: 4, mobile: 2, landscape: 4 }, bus: { desktop: 3, tablet: 2, mobile: 2, landscape: 2 } },
-      { id: "Gc", approach: "fromBottomRight", box: [836, 640, 900, 790], cap: { desktop: 2, tablet: 1, mobile: 1, landscape: 1 }, bus: { desktop: 2, tablet: 1, mobile: 1, landscape: 1 } },
-      { id: "Nb", approach: "fromBottom", box: [322, 980, 932, 993], cap: { desktop: 8, tablet: 5, mobile: 7, landscape: 2 }, bus: { desktop: 1, tablet: 1, mobile: 1, landscape: 1 } },
-      { id: "Nl", approach: "fromLeft", box: [316, 912, 330, 988], cap: { desktop: 1, tablet: 1, mobile: 0, landscape: 1 }, bus: { desktop: 1, tablet: 1, mobile: 1, landscape: 1 } },
-      { id: "Nr", approach: "fromRight", box: [918, 912, 936, 988], cap: { desktop: 1, tablet: 1, mobile: 0, landscape: 1 }, bus: { desktop: 1, tablet: 1, mobile: 1, landscape: 1 } },
+      { id: "Lw", approach: "fromLeft", box: [395, 345, 426, 730], cap: { desktop: 20, tablet: 10, mobile: 7, landscape: 9 }, bus: { desktop: 5, tablet: 4, mobile: 3, landscape: 4 } },
+      { id: "Lt", approach: "fromTop", box: [408, 330, 548, 410], cap: { desktop: 6, tablet: 4, mobile: 5, landscape: 2 }, bus: { desktop: 3, tablet: 3, mobile: 3, landscape: 2 } },
+      { id: "Lc", approach: "fromBottomLeft", box: [398, 670, 470, 790], cap: { desktop: 4, tablet: 2, mobile: 2, landscape: 2 }, bus: { desktop: 2, tablet: 2, mobile: 2, landscape: 2 } },
+      { id: "Gt", approach: "fromTop", box: [712, 174, 886, 292], cap: { desktop: 12, tablet: 7, mobile: 9, landscape: 4 }, bus: { desktop: 4, tablet: 3, mobile: 3, landscape: 3 } },
+      { id: "Gr", approach: "fromRight", box: [884, 176, 900, 352], cap: { desktop: 10, tablet: 6, mobile: 3, landscape: 5 }, bus: { desktop: 5, tablet: 3, mobile: 3, landscape: 4 } },
+      { id: "Gl", approach: "fromRight", box: [878, 416, 900, 700], cap: { desktop: 15, tablet: 8, mobile: 5, landscape: 7 }, bus: { desktop: 5, tablet: 4, mobile: 3, landscape: 4 } },
+      { id: "Gc", approach: "fromBottomRight", box: [836, 640, 900, 790], cap: { desktop: 4, tablet: 2, mobile: 2, landscape: 2 }, bus: { desktop: 2, tablet: 2, mobile: 2, landscape: 2 } },
+      { id: "Nb", approach: "fromBottom", box: [322, 980, 932, 993], cap: { desktop: 14, tablet: 9, mobile: 11, landscape: 3 }, bus: { desktop: 2, tablet: 2, mobile: 2, landscape: 1 } },
+      { id: "Nl", approach: "fromLeft", box: [316, 912, 330, 988], cap: { desktop: 2, tablet: 2, mobile: 1, landscape: 1 }, bus: { desktop: 2, tablet: 2, mobile: 1, landscape: 1 } },
+      { id: "Nr", approach: "fromRight", box: [918, 912, 936, 988], cap: { desktop: 2, tablet: 2, mobile: 1, landscape: 1 }, bus: { desktop: 2, tablet: 2, mobile: 1, landscape: 1 } },
     ] as readonly PortBand[],
-    /** Meta de alimentadoras por aparelho (≥ 2× as 15/11/9/8 de antes — pedido do dono). */
-    feederTarget: { desktop: 30, tablet: 22, mobile: 18, landscape: 16 } as PerDevice<number>,
+    /**
+     * Mínimo de alimentadoras antes de tentar outra variante do sorteio (v3: o dono pediu ~4× as 15/9
+     * da 1ª versão; mira ~60 desktop / ~36 celular, retentativa só se ficar claramente abaixo).
+     */
+    feederTarget: { desktop: 56, tablet: 40, mobile: 34, landscape: 28 } as PerDevice<number>,
     /** Secundárias (pontas soltas na periferia): poucas — a densidade vem das alimentadoras. */
     secondaries: { desktop: 6, tablet: 4, mobile: 2, landscape: 2 } as PerDevice<number>,
   },
@@ -170,15 +174,17 @@ export const HERO_CORE_CONFIG = {
   router: {
     bend90: 3, // × P
     bend45: 1.5, // × P
-    noise: 0.45, // amplitude do ruído de custo (0 = só geometria)
-    noiseScale: 5, // × P (tamanho das "manchas" de custo)
+    noise: 1.3, // amplitude do ruído de custo (0 = só geometria)
+    noiseScale: 3.5, // × P (tamanho das "manchas" de custo)
     silenceCost: 2.5, // multiplicador ao atravessar zona de silêncio
     busAttract: 0.72, // multiplicador de custo correndo a P/2 de uma linha do mesmo barramento
     sameBusMinGap: 0.65, // × P/2 (linhas do barramento em diagonal ficam a 0,71 × P/2)
     /** Desvio intermediário: probabilidade de a trilha passar por um ponto fora da linha reta. */
-    waypointChance: { desktop: 0.35, tablet: 0.3, mobile: 0.2, landscape: 0.25 } as PerDevice<number>,
+    waypointChance: { desktop: 0.6, tablet: 0.45, mobile: 0.3, landscape: 0.35 } as PerDevice<number>,
+    /** Quão longe da linha da porta nasce a trilha (× altura no desktop): mais longe = mais desvios. */
+    startSpread: 0.38,
     waypointOffset: [1.5, 4], // × P, perpendicular à linha início→porta
-    keepouts: { desktop: 5, tablet: 3, mobile: 1, landscape: 2 } as PerDevice<number>,
+    keepouts: { desktop: 9, tablet: 5, mobile: 3, landscape: 3 } as PerDevice<number>,
     keepoutSize: [2, 4.5], // × P
     /** Corredor reservado à frente de cada porta (× P além do halo): ninguém atravessa a chegada alheia. */
     corridor: 3.5,
@@ -187,7 +193,7 @@ export const HERO_CORE_CONFIG = {
     moatCost: 2.0,
     /** Custo (× P) de atravessar a linha porta→início de uma porta ainda não roteada. */
     unroutedLineCost: 12,
-    maxExpansions: 8000,
+    maxExpansions: 6000,
   },
 
   /** Seção 3. */
@@ -246,14 +252,14 @@ export const HERO_CORE_CONFIG = {
     },
     /** Pulsos simultâneos / taxa média (pulsos/s) — P0.3: proporcionais ao dobro de alimentadoras. */
     limits: {
-      xl: { max: 26, rate: 3.6 },
-      desktop: { max: 24, rate: 3.4 },
-      notebook: { max: 20, rate: 2.8 },
-      tablet: { max: 16, rate: 3.0 },
+      xl: { max: 44, rate: 6.4 },
+      desktop: { max: 40, rate: 6.0 },
+      notebook: { max: 36, rate: 5.6 },
+      tablet: { max: 28, rate: 5.0 },
       /** Medido em 26/11: com 1,6/s o celular ficava sem pulso na tela em ~26 % dos quadros. */
-      mobile: { max: 12, rate: 2.6 },
-      mobileSmall: { max: 11, rate: 2.4 },
-      reduced: { max: 8, rate: 1.2 },
+      mobile: { max: 20, rate: 4.4 },
+      mobileSmall: { max: 18, rate: 4.0 },
+      reduced: { max: 12, rate: 2.0 },
     },
   },
 

@@ -458,7 +458,7 @@ function alongFor(p: PortPlan, edge: Edge, layout: StageLayout, rng: Rng): numbe
   if (vertical) {
     if (sideApproach) {
       // mesma borda da chegada: no celular, quase alinhada (pouco espaço lateral)
-      const sigma = desktop ? 0.24 * H : layout.device === "landscape" ? 0.18 * H : 0.6 * P;
+      const sigma = desktop ? C.router.startSpread * H : layout.device === "landscape" ? 0.18 * H : 0.6 * P;
       return p.stage[1] + gauss(rng) * sigma;
     }
     // chegada por cima/baixo/diagonal vinda da lateral
@@ -472,7 +472,7 @@ function alongFor(p: PortPlan, edge: Edge, layout: StageLayout, rng: Rng): numbe
   }
   if (p.approach === "fromBottomLeft") return p.stage[0] - Math.abs(gauss(rng)) * 0.18 * W;
   if (p.approach === "fromBottomRight") return p.stage[0] + Math.abs(gauss(rng)) * 0.18 * W;
-  return p.stage[0] + gauss(rng) * (desktop ? 0.17 : 0.22) * W;
+  return p.stage[0] + gauss(rng) * (desktop ? C.router.startSpread * 0.75 : 0.22) * W;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -484,7 +484,6 @@ interface RouteCtx {
   readonly grid: RouterGrid;
   readonly work: RouterWork;
   readonly validator: Validator;
-  readonly segs: RouteSeg[];
   /** dono (barramento) de cada nó reservado (raios de porta, vias). */
   readonly reserved: Map<number, string>;
   /** linhas das portas ainda não roteadas (custo extra para as outras). */
@@ -515,7 +514,7 @@ function baseRequest(ctx: RouteCtx, bus: string, owner: string, segs: readonly R
 function routeFeeder(ctx: RouteCtx, p: PortPlan, start0: Start, useWaypoint: boolean, allowShift = true): Vec[] | null {
   const { layout, grid, work } = ctx;
   const P = layout.pitch;
-  const base = baseRequest(ctx, p.bus, p.id, ctx.segs);
+  const base = baseRequest(ctx, p.bus, p.id, []);
   prepare(work, base);
   // Objetivos: nós do raio da porta além do halo (a última dobra cai numa distância sorteada)
   const pref = ctx.rng.range(C.layout.lastBendExtra.min, C.layout.lastBendExtra.max) * P;
@@ -526,10 +525,17 @@ function routeFeeder(ctx: RouteCtx, p: PortPlan, start0: Start, useWaypoint: boo
     goals.set(n, { dir: p.dir, extra: Math.abs(d - pref) * 0.5 });
   }
   if (!goals.size) return null;
-  // Só tenta inícios que ALCANÇAM o raio (preenchimento a partir dele) e com a entrada livre; se o
-  // pedido não serve, desliza pela borda (até ±10 × P/2).
+  const leadOk = (s: Start) => leadInNodes(grid, s).every((n) => passable(work, n));
+  // Caminho rápido (o caso comum, graças à ordem circular dos inícios): busca direta do início pedido.
+  if (!useWaypoint && leadOk(start0)) {
+    const r = route(work, { ...base, start: start0.node, startDir: start0.dir, startRun: 2, goals });
+    if (r) return finishFeeder(grid, p, start0, r.nodes);
+    if (!allowShift) return null;
+  }
+  // Senão: só tenta inícios que ALCANÇAM o raio (preenchimento a partir dele) e com a entrada livre;
+  // se o pedido não serve, desliza pela borda (até ±10 × P/2).
   const reach = work.floodFrom(goals.keys());
-  const startOk = (s: Start) => reach[s.node] === 1 && leadInNodes(grid, s).every((n) => passable(work, n));
+  const startOk = (s: Start) => reach[s.node] === 1 && leadOk(s);
   let start: Start | null = startOk(start0) ? start0 : null;
   if (!start && allowShift) {
     const vertical = start0.edge === "left" || start0.edge === "right";
@@ -585,7 +591,7 @@ function routeFeeder(ctx: RouteCtx, p: PortPlan, start0: Start, useWaypoint: boo
       }
     }
   }
-  const req2: RouteRequest = { ...base, segs: legSegs.length ? [...ctx.segs, ...legSegs] : ctx.segs, start: curStart, startDir: curDir, startRun: curRun, goals };
+  const req2: RouteRequest = { ...base, segs: legSegs, start: curStart, startDir: curDir, startRun: curRun, goals };
   if (legSegs.length) prepare(work, req2);
   const leg2 = route(work, req2);
   if (!leg2) {
@@ -593,7 +599,11 @@ function routeFeeder(ctx: RouteCtx, p: PortPlan, start0: Start, useWaypoint: boo
     // sem desvio: tenta direto
     return routeFeeder(ctx, p, start, false, false);
   }
-  const nodes = legNodes.length ? [...legNodes, ...leg2.nodes.slice(1)] : leg2.nodes;
+  return finishFeeder(grid, p, start, legNodes.length ? [...legNodes, ...leg2.nodes.slice(1)] : leg2.nodes);
+}
+
+/** Nós da busca → vértices (borda → … → última dobra → porta, com a ponta sob a borda da logo). */
+function finishFeeder(grid: RouterGrid, p: PortPlan, start: Start, nodes: number[]): Vec[] {
   const { vertices: inner, lastDir } = nodesToVertices(grid, nodes, start.dir);
   const goalNode = nodes[nodes.length - 1];
   const verts: Vec[] = [start.point];
@@ -647,7 +657,9 @@ function dedupe(v: Vec[]): Vec[] {
 
 function commit(ctx: RouteCtx, vertices: readonly Vec[], owner: string, bus: string) {
   ctx.validator.add(vertices, owner, bus);
-  for (let i = 1; i < vertices.length; i++) ctx.segs.push({ ax: vertices[i - 1][0], ay: vertices[i - 1][1], bx: vertices[i][0], by: vertices[i][1], bus });
+  const segs: RouteSeg[] = [];
+  for (let i = 1; i < vertices.length; i++) segs.push({ ax: vertices[i - 1][0], ay: vertices[i - 1][1], bx: vertices[i][0], by: vertices[i][1], bus });
+  ctx.work.commitSegs(segs, ctx.layout.pitch * 1.05);
 }
 
 
@@ -706,7 +718,8 @@ function* generateOnce(layout: StageLayout, options: GenerateOptions, variant: n
   const validator = new Validator(layout, obstacles, maxBends);
   const rng = createRng(`${seed}|${device}|${Math.round(layout.width)}x${Math.round(layout.height)}|v${variant}`);
   const radius = C.trace.bendRadius * P;
-  const ctx: RouteCtx = { layout, grid, work, validator, segs: [], reserved: new Map(), penalty: new Map(), maxBends, rng };
+  const ctx: RouteCtx = { layout, grid, work, validator, reserved: new Map(), penalty: new Map(), maxBends, rng };
+  work.resetCommitted();
 
   // ---- Portas e raios reservados ----
   const ports = planPorts(layout, obstacles, rng);
@@ -953,7 +966,7 @@ function reserveAround(ctx: RouteCtx, node: number, owner: string) {
 /** Roteia uma secundária da borda `side` até o pad `padNode` (ou escolhe outro pad, se −1). */
 function routeSecondary(ctx: RouteCtx, slot: string, side: Edge, padNode: number, rng: Rng, gen = 0): CircuitTrace | null {
   const { layout, grid, work } = ctx;
-  const base = baseRequest(ctx, slot, slot, ctx.segs);
+  const base = baseRequest(ctx, slot, slot, []);
   const probe: RouteRequest = { ...base, start: 0, startDir: 0, startRun: 2, goals: new Map() };
   prepare(work, probe);
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -1008,7 +1021,8 @@ export function renewSecondary(set: CircuitSet, layout: StageLayout, slot: strin
   const obstacles = getStageObstacles(layout);
   const { grid, work } = getGrid(layout, seed);
   const validator = new Validator(layout, obstacles, maxBends);
-  const ctx: RouteCtx = { layout, grid, work, validator, segs: [], reserved: new Map(), penalty: new Map(), maxBends, rng: createRng(`${seed}|${slot}|${generation}`) };
+  const ctx: RouteCtx = { layout, grid, work, validator, reserved: new Map(), penalty: new Map(), maxBends, rng: createRng(`${seed}|${slot}|${generation}`) };
+  work.resetCommitted();
   for (const t of set.traces) {
     if (t.slot === slot) continue;
     commit(ctx, t.vertices, t.slot, t.busId ?? t.slot);
@@ -1029,7 +1043,7 @@ function clampStartToEdge(v: Vec[], layout: StageLayout): Vec[] | null {
 function straightFeeder(ctx: RouteCtx, p: PortPlan): Vec[] | null {
   const { layout, grid, work } = ctx;
   if (p.unit[0] !== 0 && p.unit[1] !== 0) return null;
-  prepare(work, baseRequest(ctx, p.bus, p.id, ctx.segs));
+  prepare(work, baseRequest(ctx, p.bus, p.id, []));
   const ray = rayNodes(layout, grid, p, Math.max(layout.width, layout.height));
   if (!ray.length || !ray.every((n) => passable(work, n))) return null;
   const last = ray[ray.length - 1];

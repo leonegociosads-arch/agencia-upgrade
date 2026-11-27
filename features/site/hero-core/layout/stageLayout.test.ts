@@ -7,13 +7,14 @@ const layout = (vw: number, vh: number, stageH: number, pose: "3d" | "flat" = "3
 
 describe("stageLayout — Seção 1 da direção de arte", () => {
   it.each([
-    [1920, 1080, 1012, 465, 28],
-    [1440, 900, 832, 384, 24],
-    [1366, 768, 700, 322, 20],
-    [1280, 720, 652, 300, 18],
-    [390, 844, 768, 322, 16],
-    [360, 800, 724, 298, 14],
-  ])("%ix%i: conjunto ≈ tabela 1.2 e passo P da tabela 2.1", (vw, vh, stageH, expectedH, expectedP) => {
+    // passo P da v3 (grade mais fina: conjunto/26 no desktop, /28 no celular — 27/11/2026)
+    [1920, 1080, 1012, 465, 18],
+    [1440, 900, 832, 384, 14],
+    [1366, 768, 700, 322, 12],
+    [1280, 720, 652, 300, 12],
+    [390, 844, 768, 322, 12],
+    [360, 800, 724, 298, 10],
+  ])("%ix%i: conjunto ≈ tabela 1.2 e passo P (v3)", (vw, vh, stageH, expectedH, expectedP) => {
     const L = layout(vw, vh, stageH);
     expect(Math.abs(L.lockupH - expectedH)).toBeLessThanOrEqual(2);
     expect(L.pitch).toBe(expectedP);

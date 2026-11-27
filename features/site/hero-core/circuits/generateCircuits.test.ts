@@ -49,8 +49,11 @@ describe("generateCircuits — gramática da Seção 2", () => {
         expect(other.traces.map((t) => t.path.d)).not.toEqual(set.traces.map((t) => t.path.d));
       });
 
-      it("no mínimo o DOBRO de alimentadoras da versão anterior, cada uma terminando na sua porta", () => {
+      it("dobro da v1 e mínimo da v3 por aparelho, cada alimentadora terminando na sua porta", () => {
         expect(set.feeders.length).toBeGreaterThanOrEqual(2 * c.before);
+        // v3 (27/11): o dono pediu o dobro de novo — mínimos medidos com qualidade por aparelho
+        const v3min = { desktop: 45, tablet: 40, mobile: 34, landscape: 28 }[layout.device];
+        expect(set.feeders.length).toBeGreaterThanOrEqual(v3min);
         expect(new Set(set.feeders.map((f) => f.port!.id)).size).toBe(set.feeders.length);
         for (const f of set.feeders) {
           const end = f.vertices[f.vertices.length - 1];
@@ -178,6 +181,6 @@ describe("generateCircuits — gramática da Seção 2", () => {
 
   it("pose plana (fallback sem WebGL) também gera conjunto válido", () => {
     const set = generateCircuits(layoutFor(CASES[1], "flat"));
-    expect(set.feeders.length).toBeGreaterThanOrEqual(30);
+    expect(set.feeders.length).toBeGreaterThanOrEqual(45);
   });
 });
