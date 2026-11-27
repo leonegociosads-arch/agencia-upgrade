@@ -683,7 +683,7 @@ export class HeroCoreEngine {
     s.setProperty("--hc-k-green", kg.toFixed(4));
     s.setProperty("--hc-k-name", kn.toFixed(4));
     // Rim visível no apagado; some conforme a face acende.
-    s.setProperty("--hc-rim", (0.28 * Math.min(1, p.rimGreen / C.states.dormant.rimGreen) * (1 - p.kWhite)).toFixed(3));
+    s.setProperty("--hc-rim", (C.fallbackRimMax * Math.min(1, p.rimGreen / C.states.dormant.rimGreen) * (1 - p.kWhite)).toFixed(3));
   }
 
   /**

@@ -297,8 +297,10 @@ export class PulseSystem {
           this.onArrival({ trace, type: p.type, boost: p.boost });
         }
       }
-      // Some quando o rastro inteiro passou do fim (secundárias apagam no pad).
-      if (p.s - p.length - p.trail > L) this.pool.release(p);
+      // Some só quando o rastro inteiro (inclusive o residual que o canvas desenha) já escoou para
+      // dentro do fim — o canvas leva a intensidade a zero nesse mesmo ponto (`drainFactor`).
+      const trail = p.type === "secondary" ? p.trail : Math.max(p.trail, p.speed * (C.trace.residualTauMs / 1000) * 2);
+      if (p.s - p.length - trail > L) this.pool.release(p);
     });
   }
 

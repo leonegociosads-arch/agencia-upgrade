@@ -25,6 +25,17 @@ function mix(a: RGB, b: RGB, t: number): RGB {
   return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
 }
 
+/**
+ * 1 antes da chegada; depois cai suave (smoothstep) até 0 quando `over` (quanto o pulso já passou do
+ * fim da trilha) alcança `span`.
+ */
+export function drainFactor(over: number, span: number): number {
+  if (over <= 0) return 1;
+  if (span <= 0 || over >= span) return 0;
+  const x = 1 - over / span;
+  return x * x * (3 - 2 * x);
+}
+
 function makeGlowSprite(color: RGB): HTMLCanvasElement {
   const size = 64;
   const c = document.createElement("canvas");
@@ -106,9 +117,14 @@ export class PulseCanvas {
 
   private drawPulse(p: Pulse, path: TracePath, energy: number, bw: number) {
     const L = path.length;
-    const head = Math.min(p.s, L);
-    const e = energy * Math.min(1.25, p.boost);
+    // A cabeça NÃO fica presa no fim da trilha (dono, 27/11): o corpo continua andando e "escoa" para
+    // dentro da logo — `gradientRun` corta o que passou do fim —, enquanto a intensidade cai aos poucos
+    // até zerar quando o rastro inteiro entrou. Antes o corpo parava cheio na ponta e sumia de uma vez.
+    const head = p.s;
     const residTau = C.trace.residualTauMs / 1000;
+    const trail = p.type === "secondary" ? p.trail : Math.max(p.trail, p.speed * residTau * 2);
+    const e = energy * Math.min(1.25, p.boost) * drainFactor(p.s - L, p.length + trail);
+    if (e <= 0) return;
     if (p.type === "secondary") {
       const spec = C.pulse.secondary;
       this.gradientRun(path, head, p.length, (k) => rgba(BODY, spec.alpha * e * (1 - 0.5 * k)), bw, 6);
@@ -119,7 +135,6 @@ export class PulseCanvas {
     // corpo: núcleo → corpo
     this.gradientRun(path, head, p.length, (k) => rgba(mix(CORE, BODY, k), spec.bodyAlpha * e * (1 - 0.35 * k)), bw, 4);
     // rastro: max(rastro do tipo, residual 0,25·e^(−Δt/τ))
-    const trail = Math.max(p.trail, p.speed * residTau * 2);
     if (trail > 0) {
       this.gradientRun(
         path,
@@ -140,21 +155,24 @@ export class PulseCanvas {
   private drawHead(p: Pulse, path: TracePath, energy: number) {
     if (p.type === "secondary") return;
     const L = path.length;
-    if (p.s > L + 2) return;
+    // Depois da chegada o brilho da cabeça se apaga aos poucos no ponto de contato (sem corte seco).
+    const fadeDist = C.pulse.arrivalFadePitches * this.pitch;
+    const fade = drainFactor(p.s - L, fadeDist);
+    if (fade <= 0) return;
     const ctx = this.ctx;
     const pos = pointAt(path, Math.min(p.s, L), this.tmp);
     const spec = p.type === "thin" ? C.pulse.thin : p.type === "long" ? C.pulse.long : C.pulse.data;
     // Nos últimos 2 × P a cabeça encolhe para 70 % (a chegada é da logo, não do pulso).
     const approach = L - p.s < C.pulse.approachShrinkDistance * this.pitch ? C.pulse.approachShrink : 1;
     const size = pick(spec.glowPx, this.device) * approach;
-    ctx.globalAlpha = Math.min(1, spec.glowAlpha * energy * Math.min(1.25, p.boost));
+    ctx.globalAlpha = Math.min(1, spec.glowAlpha * energy * Math.min(1.25, p.boost) * fade);
     ctx.drawImage(p.type === "long" ? this.glowCore : this.glowHead, pos[0] - size / 2, pos[1] - size / 2, size, size);
     ctx.globalAlpha = 1;
     // núcleo da cabeça
     const head = p.type === "data" ? hex(C.pulse.colors.peak) : HEAD;
     const ha = p.type === "long" ? C.pulse.long.headAlpha : 1;
     const back = pointAt(path, Math.max(0, Math.min(p.s, L) - (p.type === "data" ? 2 : 4)), this.tmp2);
-    ctx.strokeStyle = rgba(head, ha * energy);
+    ctx.strokeStyle = rgba(head, ha * energy * fade);
     ctx.lineWidth = p.type === "data" ? 2 : pick(C.pulse.bodyWidthPx, this.device) + 0.25;
     ctx.beginPath();
     ctx.moveTo(back[0], back[1]);

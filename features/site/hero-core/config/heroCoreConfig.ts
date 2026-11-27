@@ -13,6 +13,13 @@
 export type DeviceClass = "desktop" | "tablet" | "mobile" | "landscape";
 export type QualityLevel = "high" | "balanced" | "reduced";
 
+/**
+ * Dono (27/11): "pode acender na potência máxima com 5 segundos". A coreografia calibrada (logo
+ * energizada em 3,4 s) é esticada por este fator → energizada em ~4,9 s, fim da intro em ~7,8 s.
+ */
+export const INTRO_TIME_SCALE = 1.45;
+const ts = (seconds: number) => Math.round(seconds * INTRO_TIME_SCALE * 1000) / 1000;
+
 /** Direção de chegada do último segmento de uma alimentadora (rumo à logo). */
 export type Approach = "fromLeft" | "fromRight" | "fromTop" | "fromBottom" | "fromBottomLeft" | "fromBottomRight";
 
@@ -215,6 +222,8 @@ export const HERO_CORE_CONFIG = {
     bodyWidthPx: { desktop: 1.5, mobile: 1.25 } as Pair<number>,
     approachShrink: 0.7,
     approachShrinkDistance: 2, // × P
+    /** Dono (27/11): depois de chegar, o brilho da cabeça se apaga em ~3 × P (sem corte seco). */
+    arrivalFadePitches: 3,
     thin: {
       length: { desktop: 36, mobile: 24 } as Pair<number>,
       speed: { desktop: 420, mobile: 300 } as Pair<number>,
@@ -316,7 +325,11 @@ export const HERO_CORE_CONFIG = {
   },
   /** Seção 4.7: valores por estado (apagado → alimentação → energizado). */
   states: {
-    dormant: { exposure: 0.55, key: 0.6, rimGreen: 0.9, rimCool: 0.5, fill: 0.05, hemi: 0.08, env: 0.05, kWhite: 0.1, kGreen: 0.08, kName: 0.04, emissiveGreen: 0, emissiveWhite: 0, contourBase: 0, bloom: 0 },
+    /**
+     * Dono (27/11): começar ESCURO. O rim do apagado caiu de 0,9/0,5 para 0,3/0,15 — a silhueta mal se
+     * insinua e a luz vem da energia que chega, não de um contorno aceso antes de tudo.
+     */
+    dormant: { exposure: 0.55, key: 0.6, rimGreen: 0.3, rimCool: 0.15, fill: 0.05, hemi: 0.08, env: 0.05, kWhite: 0.1, kGreen: 0.08, kName: 0.04, emissiveGreen: 0, emissiveWhite: 0, contourBase: 0, bloom: 0 },
     /** P2.4: k branco 0,55 → 0,35 e mais luz/ambiente — sem o estágio "plástico cinza". */
     feeding: { exposure: 0.8, key: 1.5, rimGreen: 1.2, rimCool: 0.7, fill: 0.2, hemi: 0.15, env: 0.3, kWhite: 0.35, kGreen: 0.5, kName: 0.25, emissiveGreen: 0.12, emissiveWhite: 0.02, contourBase: 0.08, bloom: 0.35 },
     energized: { exposure: 1.0, key: 2.2, rimGreen: 1.4, rimCool: 0.8, fill: 0.35, hemi: 0.25, env: 0.35, kWhite: 1, kGreen: 1, kName: 1, emissiveGreen: 0.25, emissiveWhite: 0.06, contourBase: 0.12, bloom: 0.45 },
@@ -327,6 +340,8 @@ export const HERO_CORE_CONFIG = {
    * sprites aditivos nos pontos quentes — só o que deveria florescer brilha, sem passe de tela cheia.
    */
   bloom: { strength: 0.45, glowWidthPx: { desktop: 4, mobile: 3 } as Pair<number> },
+  /** Opacidade máxima do contorno da logo VETORIAL no apagado (era 0,28 fixo: "cinza com contorno claro"). */
+  fallbackRimMax: 0.1,
 
   /** Seção 5. */
   contour: {
@@ -380,45 +395,49 @@ export const HERO_CORE_CONFIG = {
    */
   portIdle: { intensity: 0, breathe: 0, periodMinS: 3.1, periodMaxS: 4.7, recentS: 2 },
 
-  /** Seção 6 (marcos em segundos a partir de t = 0). */
+  /**
+   * Seção 6 (marcos em segundos a partir de t = 0). Dono (27/11): a logo pode chegar à potência máxima
+   * em ~5 s — a coreografia inteira foi esticada por `INTRO_TIME_SCALE` (marcos, durações e velocidade
+   * de desenho na mesma proporção, para tudo continuar sincronizado). Base = valores calibrados da v3.
+   */
   timeline: {
-    rimRise: [0, 0.45],
-    traceTips: [0.3, 0.5],
-    feederDraw: { start: 0.4, speed: { desktop: 1100, mobile: 800 } as Pair<number>, minS: 0.45, maxS: 1.0, staggerS: 0.035 },
-    secondaryDraw: [0.7, 1.9],
+    rimRise: [0, ts(0.9)],
+    traceTips: [ts(0.3), ts(0.5)],
+    feederDraw: { start: ts(0.4), speed: { desktop: 1100 / INTRO_TIME_SCALE, mobile: 800 / INTRO_TIME_SCALE } as Pair<number>, minS: ts(0.45), maxS: ts(1.0), staggerS: ts(0.035) },
+    secondaryDraw: [ts(0.7), ts(1.9)],
     /** 1ª transmissão: três pulsos isolados, de lados diferentes. */
     firstPulses: {
-      arrivals: [1.55, 1.8, 2.05],
+      arrivals: [ts(1.55), ts(1.8), ts(2.05)],
       speedFactor: 1.4,
       sides: ["left", "right", "top"] as readonly ("left" | "right" | "top" | "bottom")[],
     },
-    reflections: [1.5, 2.5],
-    ambientStart: 2.0,
+    reflections: [ts(1.5), ts(2.5)],
+    ambientStart: ts(2.0),
     /** Marco da fase "activated" (rótulo `activate`). */
-    activate: 2.4,
+    activate: ts(2.4),
     /**
      * P0.3: a onda simultânea virou CHEGADAS ESCALONADAS — pulsos finos de todos os lados chegando em
-     * horários sorteados dentro da janela, ≥ 50 ms entre chegadas.
+     * horários sorteados dentro da janela, com intervalo mínimo entre chegadas.
      */
     activationArrivals: {
-      window: [2.55, 3.25] as readonly [number, number],
+      window: [ts(2.55), ts(3.25)] as readonly [number, number],
       count: { desktop: [14, 16], mobile: [10, 12] } as Pair<readonly [number, number]>,
-      minGapMs: 50,
+      minGapMs: 50 * INTRO_TIME_SCALE,
     },
-    exposureRamp: [2.6, 3.4],
-    whiteK: [2.7, 3.3],
-    greenK: [2.76, 3.4],
-    peak: 2.85,
-    peakEnd: 3.4,
-    contourSettle: 3.5,
-    feederAlpha: [2.7, 3.3],
-    nameSweep: [3.0, 3.5],
-    operationStart: 3.4,
-    emissionRamp: [3.4, 5.4],
+    exposureRamp: [ts(2.6), ts(3.4)],
+    whiteK: [ts(2.7), ts(3.3)],
+    greenK: [ts(2.76), ts(3.4)],
+    peak: ts(2.85),
+    peakEnd: ts(3.4),
+    contourSettle: ts(3.5),
+    feederAlpha: [ts(2.7), ts(3.3)],
+    nameSweep: [ts(3.0), ts(3.5)],
+    operationStart: ts(3.4),
+    emissionRamp: [ts(3.4), ts(5.4)],
     emissionRampFrom: 0.4,
-    indicator: 4.2,
+    indicator: ts(4.2),
     /** Fim da intro: daqui para frente é operação pura. */
-    end: 5.4,
+    end: ts(5.4),
   },
   /** Seção 6.1. */
   operation: {

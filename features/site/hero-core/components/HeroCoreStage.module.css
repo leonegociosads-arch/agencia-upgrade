@@ -88,8 +88,13 @@
   opacity: var(--hc-k-name, 0.001);
 }
 
+/*
+ * Dono (27/11): a logo NASCE ESCURA, sem contorno aceso. O SSR começava com o rim em 0,28 (logo
+ * "cinza com contorno claro"), o motor zerava ao assumir (o "apaga") e depois subia de novo. Agora o
+ * rim começa em 0 e só o motor o leva, uma única vez, até o nível discreto do apagado.
+ */
 .logoRim {
-  opacity: var(--hc-rim, 0.28);
+  opacity: var(--hc-rim, 0);
 }
 
 /* Sem JS (ou JS atrasado): do apagado ao energizado em 1 s a partir de 3,6 s (Seção 7.2). */
@@ -143,7 +148,7 @@
 
 @keyframes hcRimOut {
   from {
-    opacity: 0.28;
+    opacity: 0;
   }
   to {
     opacity: 0;

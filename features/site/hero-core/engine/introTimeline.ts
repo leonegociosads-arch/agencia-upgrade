@@ -13,7 +13,7 @@
  */
 
 import gsap from "gsap";
-import { HERO_CORE_CONFIG, pick, type DeviceClass } from "../config/heroCoreConfig";
+import { HERO_CORE_CONFIG, INTRO_TIME_SCALE, pick, type DeviceClass } from "../config/heroCoreConfig";
 import type { CircuitSet, CircuitTrace } from "../circuits/generateCircuits";
 import type { Rng } from "../circuits/prng";
 
@@ -116,7 +116,7 @@ export function buildIntroTimeline(set: CircuitSet, device: DeviceClass, pitch: 
   for (const t of set.traces) draw.set(t.id, { p: 0 });
 
   const master = gsap.timeline({ paused: true, data: { name: "heroCore.intro" } });
-  master.addLabel("dormant", 0).addLabel("transmit", 0.5).addLabel("converge", 1.5).addLabel("activate", TL.activate).addLabel("operate", TL.operationStart);
+  master.addLabel("dormant", 0).addLabel("transmit", 0.5 * INTRO_TIME_SCALE).addLabel("converge", 1.5 * INTRO_TIME_SCALE).addLabel("activate", TL.activate).addLabel("operate", TL.operationStart);
 
   // ---- intro.traces ----
   const traces = gsap.timeline({ data: { name: "intro.traces" } });
@@ -134,8 +134,8 @@ export function buildIntroTimeline(set: CircuitSet, device: DeviceClass, pitch: 
   });
   for (const t of set.secondaries) {
     const target = draw.get(t.id)!;
-    const start = rng.range(TL.secondaryDraw[0], TL.secondaryDraw[0] + 0.6);
-    const dur = Math.min(TL.secondaryDraw[1] - start, Math.max(0.45, t.path.length / (drawSpeed * 0.8)));
+    const start = rng.range(TL.secondaryDraw[0], TL.secondaryDraw[0] + 0.6 * INTRO_TIME_SCALE);
+    const dur = Math.min(TL.secondaryDraw[1] - start, Math.max(0.45 * INTRO_TIME_SCALE, t.path.length / (drawSpeed * 0.8)));
     traces.to(target, { p: 1, duration: dur, ease: "power2.inOut" }, start);
   }
   traces.fromTo(params, { traceAlpha: 0.6 }, { traceAlpha: 1, duration: TL.secondaryDraw[1] - TL.secondaryDraw[0], ease: "power2.inOut", immediateRender: false }, TL.secondaryDraw[0]);
@@ -149,9 +149,9 @@ export function buildIntroTimeline(set: CircuitSet, device: DeviceClass, pitch: 
   logo.to(params, { rimGreen: d.rimGreen, rimCool: d.rimCool, duration: TL.rimRise[1] - TL.rimRise[0], ease: "sine.inOut" }, TL.rimRise[0]);
   const feedSpan = TL.reflections[1] - TL.reflections[0];
   logo.to(params, { exposure: 0.7, key: fe.key, rimGreen: fe.rimGreen, rimCool: fe.rimCool, fill: fe.fill, hemi: fe.hemi, env: fe.env, glow: fe.bloom, duration: feedSpan, ease: "sine.inOut" }, TL.reflections[0]);
-  logo.to(params, { kWhite: fe.kWhite, emissiveWhite: fe.emissiveWhite, duration: 2.5 - TL.firstPulses.arrivals[0], ease: "sine.inOut" }, TL.firstPulses.arrivals[0]);
-  logo.to(params, { kGreen: fe.kGreen, emissiveGreen: fe.emissiveGreen, duration: 2.5 - TL.firstPulses.arrivals[1], ease: "sine.inOut" }, TL.firstPulses.arrivals[1]);
-  logo.to(params, { kName: fe.kName, duration: 0.8, ease: "sine.inOut" }, TL.ambientStart);
+  logo.to(params, { kWhite: fe.kWhite, emissiveWhite: fe.emissiveWhite, duration: TL.reflections[1] - TL.firstPulses.arrivals[0], ease: "sine.inOut" }, TL.firstPulses.arrivals[0]);
+  logo.to(params, { kGreen: fe.kGreen, emissiveGreen: fe.emissiveGreen, duration: TL.reflections[1] - TL.firstPulses.arrivals[1], ease: "sine.inOut" }, TL.firstPulses.arrivals[1]);
+  logo.to(params, { kName: fe.kName, duration: 0.8 * INTRO_TIME_SCALE, ease: "sine.inOut" }, TL.ambientStart);
   const actSpan = TL.exposureRamp[1] - TL.exposureRamp[0];
   logo.to(params, { exposure: en.exposure, key: en.key, rimGreen: en.rimGreen, rimCool: en.rimCool, fill: en.fill, hemi: en.hemi, env: en.env, duration: actSpan, ease: "power2.out" }, TL.exposureRamp[0]);
   logo.to(params, { kWhite: 1, emissiveWhite: en.emissiveWhite, duration: TL.whiteK[1] - TL.whiteK[0], ease: "expo.out" }, TL.whiteK[0]);

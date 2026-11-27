@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import Text from "@/features/design-system/components/Text";
 import Button from "@/features/design-system/components/Button";
 import Checkbox from "@/features/design-system/components/Checkbox";
 import { setConsent } from "@/lib/analytics/consent";
@@ -64,18 +63,16 @@ export default function ConsentBanner() {
   }
 
   return (
-    <div className={styles.wrapper} role="region" aria-labelledby={headingId}>
+    <div className={styles.wrapper} role="region" aria-labelledby={headingId} data-expanded={expanded || undefined}>
       <div className={styles.panel}>
-        <div className={styles.text}>
-          <Text as="p" id={headingId} weight="semibold">
+        {/* Dono (27/11): aviso MINÚSCULO, sem cobrir a Hero — o mesmo conteúdo em uma frase curta. */}
+        <p className={styles.text}>
+          <span id={headingId} className={styles.title}>
             Sua privacidade
-          </Text>
-          <Text as="p" size="sm" color="secondary">
-            Usamos armazenamento essencial para o Builder funcionar. Com sua permissão, também
-            usamos analytics (medição de uso) e marketing (anúncios) — você escolhe o que preferir.
-            Veja a <Link href="/privacidade">Política de Privacidade</Link>.
-          </Text>
-        </div>
+          </span>{" "}
+          Usamos o essencial para o Builder funcionar; analytics e anúncios só com sua permissão.{" "}
+          <Link href="/privacidade">Política de Privacidade</Link>
+        </p>
 
         {expanded && (
           <fieldset className={styles.options}>
@@ -97,19 +94,20 @@ export default function ConsentBanner() {
         )}
 
         <div className={styles.actions}>
-          <Button variant="secondary" size="sm" onClick={rejectNonEssential}>
-            Recusar não essenciais
+          {/* Rótulo visível curto (cabe no aviso compacto); o nome acessível completo o contém (WCAG 2.5.3). */}
+          <Button variant="secondary" size="sm" className={styles.action} onClick={rejectNonEssential} aria-label="Recusar não essenciais">
+            Recusar
           </Button>
           {expanded ? (
-            <Button variant="ghost" size="sm" onClick={savePreferences}>
+            <Button variant="ghost" size="sm" className={styles.action} onClick={savePreferences}>
               Salvar preferências
             </Button>
           ) : (
-            <Button variant="ghost" size="sm" onClick={openConfigure}>
+            <Button variant="ghost" size="sm" className={styles.action} onClick={openConfigure}>
               Configurar
             </Button>
           )}
-          <Button size="sm" onClick={acceptAll}>
+          <Button size="sm" className={styles.action} onClick={acceptAll}>
             Aceitar todos
           </Button>
         </div>

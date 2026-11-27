@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HeroCoreStore } from "./heroCoreStore";
+import { HERO_CORE_CONFIG } from "../config/heroCoreConfig";
+
+// Marcos da intro em ms (seguem a escala de tempo da config, não números fixos).
+const TL = HERO_CORE_CONFIG.timeline;
+const MS = (s: number) => Math.round(s * 1000);
 
 describe("heroCoreStore — máquina de estados e persistência em memória", () => {
   let store: HeroCoreStore;
@@ -14,8 +19,8 @@ describe("heroCoreStore — máquina de estados e persistência em memória", ()
     expect(store.advance(0)).toBe("initializing");
     store.startIntro(1000);
     expect(store.advance(1000)).toBe("charging");
-    expect(store.advance(1000 + 2500)).toBe("activated");
-    expect(store.advance(1000 + 3500)).toBe("operational");
+    expect(store.advance(1000 + MS((TL.activate + TL.operationStart) / 2))).toBe("activated");
+    expect(store.advance(1000 + MS(TL.operationStart) + 100)).toBe("operational");
     // Relógio "voltando" (ex.: outra instância consultando com now antigo) não regride a fase.
     expect(store.advance(1000 + 100)).toBe("operational");
     store.markInitializing();
@@ -26,7 +31,7 @@ describe("heroCoreStore — máquina de estados e persistência em memória", ()
     const now = vi.spyOn(performance, "now");
     now.mockReturnValue(10_000);
     store.startIntro(10_000);
-    now.mockReturnValue(10_000 + 6000);
+    now.mockReturnValue(10_000 + MS(TL.operationStart) + 500);
     expect(store.phase).toBe("operational");
     now.mockRestore();
   });
@@ -55,7 +60,7 @@ describe("heroCoreStore — máquina de estados e persistência em memória", ()
     store.startIntro(30_000);
     expect(store.introTime(30_000)).toBe(0);
     expect(store.introTime(31_000)).toBeCloseTo(1, 5);
-    expect(store.advance(32_600)).toBe("activated");
+    expect(store.advance(30_000 + MS((TL.activate + TL.operationStart) / 2))).toBe("activated");
   });
 
   it("aba oculta no momento em que a intro começa: só conta o tempo oculto depois do início", () => {
@@ -70,7 +75,7 @@ describe("heroCoreStore — máquina de estados e persistência em memória", ()
     store.setDocumentHidden(false, 50_000);
     store.startEnergized(60_000);
     expect(store.advance(60_000)).toBe("operational");
-    expect(store.introTime(60_000)).toBeGreaterThanOrEqual(5.4);
+    expect(store.introTime(60_000)).toBeGreaterThanOrEqual(TL.end);
     store.startIntro(61_000);
     expect(store.advance(61_000)).toBe("operational");
   });
