@@ -44,8 +44,13 @@ test("Hero e CTA final levam ao Builder", async ({ page }) => {
   await page.goto("/");
   await dismissConsentBanner(page);
   await page.getByRole("link", { name: "Começar meu projeto" }).first().click();
-  await expect(page.getByRole("heading", { name: "Upgrade." })).toBeVisible();
+  // A URL vem antes do título: o H1 da Home ("…Merece um Upgrade.") também casa com "Upgrade." por
+  // substring — sem esperar a rota, o teste seguia antes da navegação client-side terminar e o
+  // `goto` seguinte corria contra ela (falha intermitente vista ao validar a Hero Upgrade Core).
+  await expect(page).toHaveURL(/\/builder$/);
+  await expect(page.getByRole("heading", { name: "Upgrade.", exact: true })).toBeVisible();
   await page.goto("/#contato");
   await page.locator("#contato").getByRole("link", { name: "Montar meu Upgrade" }).click();
-  await expect(page.getByRole("heading", { name: "Upgrade." })).toBeVisible();
+  await expect(page).toHaveURL(/\/builder$/);
+  await expect(page.getByRole("heading", { name: "Upgrade.", exact: true })).toBeVisible();
 });
