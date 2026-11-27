@@ -2622,3 +2622,58 @@ de arte: `docs/hero-core/ART-DIRECTION.md`, "Revisão v3".
   e sem colar trilhas. Celular 34–40 (meta ~36–40) a 60 fps mesmo com CPU 4× mais lenta.
 - O lado direito ainda tem um barramento reto longo em algumas resoluções (as portas da borda verde
   ficam alinhadas com a borda do palco).
+
+## Hero Upgrade Core — v4 (27/11/2026): nasce escura, energia em ~5 s, feixes escoam, celular leve, cookies compacto
+
+Pedidos do dono depois do deploy da v3. Editado direto (sem agentes, a pedido dele). Ponto de restauração anterior: `checkpoint-2026-11-27-hero-v3`.
+
+### Abertura
+- **Causa do "cinza com contorno claro e depois apaga":** a logo vetorial do SSR nascia com o contorno (`--hc-rim`) em 0,28. O motor zerava esse valor ao assumir e depois o subia de novo.
+- **Agora o contorno nasce em 0.** O teto do contorno vetorial no apagado é `fallbackRimMax` 0,1. O contorno do 3D no apagado caiu de 0,9/0,5 para 0,3/0,15.
+- **Potência máxima em ~5 s** ("pode acender na potência máxima com 5 segundos"):
+  - a coreografia inteira foi esticada por `INTRO_TIME_SCALE = 1,45`, aplicado aos marcos, às durações e à velocidade de desenho;
+  - a logo fica energizada em ~4,9 s e a intro termina em ~7,8 s;
+  - os tempos fixos de `introTimeline.ts` passaram a seguir a escala.
+
+### Feixes
+- O corpo do pulso não fica mais preso cheio na ponta da trilha. Ele continua andando e "escoa" para dentro da logo: o canvas corta o que passou do fim.
+- A intensidade cai em smoothstep até zero (`drainFactor`). O brilho da cabeça apaga em 3 × P (`pulse.arrivalFadePitches`).
+- O pool só libera o pulso quando o rastro inteiro, inclusive o residual, terminou de escoar.
+
+### Celular (modo leve: toque ou tela < 900 px)
+- **Medição:** Playwright, 390×844 DPR 3, GPU real, CPU reduzida. Script e resultados em `scratchpad/perf/`.
+- **Onde estava o custo:**
+  - o JavaScript por quadro (canvas dos pulsos e render WebGL), não pintura nem layout;
+  - o Three.js custava ~2,7 s de CPU no carregamento com CPU 4×;
+  - o desenho das trilhas esperava quadros ociosos.
+- **O que mudou:**
+  - **Logo 2D no celular** (`quality.webglOnLite = false`): mesmos degradês amostrados e contorno energizado em Canvas 2D, sem carregar o Three.js. `true` devolve o 3D ao celular.
+  - Enquanto a pessoa rola, a Hero cai para 30 fps no modo leve (um quadro sim, um não). O 3D, quando ativo no modo leve, roda a no máximo 30 fps, controlado por tempo.
+  - Degradês dos pulsos em pedaços 2× maiores fora do desktop, com metade dos `stroke()`.
+  - Teto de DPR no celular: 1,75 → 1,5 (balanced 1,25).
+  - O download do motor começa na avaliação do módulo, sem esperar a hidratação.
+  - As trilhas são geradas em fatias de 30 ms, cedendo por MessageChannel, antes da intro. Antes eram 10 ms por quadro.
+  - O indicador de rolagem só reescreve o atributo quando o valor muda.
+  - A aura WebGL do CTA final fica estática no toque (um quadro só).
+- **Resultado medido, mesma máquina, CPU 1,5× (aprox. celular intermediário), contra o site no ar (v3):**
+
+  | Medida | v3 (no ar) | v4 |
+  |---|---|---|
+  | fps da intro | 32–38 | ~46 |
+  | Hero parada | 60 | 60 |
+  | Rolagem sintética | ~43 | ~43 |
+  | TBT | ~2,9 s | 1,6–2,1 s |
+  | Início da intro | 5,2 s | 4,1 s |
+
+  Com CPU 4× (aparelho bem fraco) as medidas oscilam muito entre rodadas, e a máquina tinha outros processos.
+- **Falta testar:** celular físico (Android e iPhone).
+
+### Aviso de cookies
+- Cartão pequeno no canto inferior direito (≤ 360 px no desktop): uma frase, link para a Política e três ações do mesmo tamanho, com 32 px de altura (28 no celular).
+- **No celular:** largura total, cerca de 85 px de altura, frase curta.
+- **Botão "Recusar":** o rótulo visível é curto e o nome acessível continua "Recusar não essenciais" (WCAG 2.5.3).
+- **Por que o canto direito:** no canto esquerdo, o selo do `next dev` ("1 Insight", que segue visível mesmo com `devIndicators: false`) cobria o botão e roubava o clique nos E2E.
+
+### Testes
+- **Teste do gerador:** o teste de determinismo ganhou prazo de 30 s. Ele faz duas gerações completas (~2 s cada em 1920×1080) e estourava o limite de 5 s com a suíte em paralelo.
+- **Testes do store:** usam os marcos da config em vez de números fixos.

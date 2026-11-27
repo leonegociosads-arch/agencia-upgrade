@@ -70,7 +70,8 @@ export default function ConsentBanner() {
           <span id={headingId} className={styles.title}>
             Sua privacidade
           </span>{" "}
-          Usamos o essencial para o Builder funcionar; analytics e anúncios só com sua permissão.{" "}
+          <span className={styles.long}>Usamos o essencial para o Builder funcionar; analytics</span>
+          <span className={styles.short}>Analytics</span> e anúncios só com sua permissão.{" "}
           <Link href="/privacidade">Política de Privacidade</Link>
         </p>
 

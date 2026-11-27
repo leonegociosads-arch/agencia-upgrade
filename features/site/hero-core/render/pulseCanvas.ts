@@ -61,6 +61,11 @@ export class PulseCanvas {
   private h = 0;
   private device: DeviceClass = "desktop";
   private pitch = 24;
+  /**
+   * Fora do desktop os degradês do corpo/rastro são desenhados em pedaços 2× maiores (metade dos
+   * `stroke()` por pulso — o custo dominante medido no celular); na tela pequena a diferença não se vê.
+   */
+  private chunkScale = 1;
   private readonly tmp: Vec = [0, 0];
   private readonly tmp2: Vec = [0, 0];
   /** Pulsos desenhados no último quadro (diagnóstico). */
@@ -80,6 +85,7 @@ export class PulseCanvas {
     this.dpr = dpr;
     this.device = device;
     this.pitch = pitch;
+    this.chunkScale = device === "desktop" ? 1 : 2;
     this.canvas.width = Math.max(1, Math.round(width * dpr));
     this.canvas.height = Math.max(1, Math.round(height * dpr));
     this.canvas.style.width = `${width}px`;
@@ -127,13 +133,13 @@ export class PulseCanvas {
     if (e <= 0) return;
     if (p.type === "secondary") {
       const spec = C.pulse.secondary;
-      this.gradientRun(path, head, p.length, (k) => rgba(BODY, spec.alpha * e * (1 - 0.5 * k)), bw, 6);
-      this.gradientRun(path, head - p.length, p.trail, (k) => rgba(BODY, spec.alpha * 0.6 * e * (1 - k)), bw, 10);
+      this.gradientRun(path, head, p.length, (k) => rgba(BODY, spec.alpha * e * (1 - 0.5 * k)), bw, 6 * this.chunkScale);
+      this.gradientRun(path, head - p.length, p.trail, (k) => rgba(BODY, spec.alpha * 0.6 * e * (1 - k)), bw, 10 * this.chunkScale);
       return;
     }
     const spec = p.type === "thin" ? C.pulse.thin : p.type === "long" ? C.pulse.long : C.pulse.data;
     // corpo: núcleo → corpo
-    this.gradientRun(path, head, p.length, (k) => rgba(mix(CORE, BODY, k), spec.bodyAlpha * e * (1 - 0.35 * k)), bw, 4);
+    this.gradientRun(path, head, p.length, (k) => rgba(mix(CORE, BODY, k), spec.bodyAlpha * e * (1 - 0.35 * k)), bw, 4 * this.chunkScale);
     // rastro: max(rastro do tipo, residual 0,25·e^(−Δt/τ))
     if (trail > 0) {
       this.gradientRun(
@@ -147,7 +153,7 @@ export class PulseCanvas {
           return own >= resid ? rgba(BODY, own * e) : rgba(RESID, resid * e);
         },
         bw,
-        8,
+        8 * this.chunkScale,
       );
     }
   }

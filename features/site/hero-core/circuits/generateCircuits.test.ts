@@ -47,7 +47,9 @@ describe("generateCircuits — gramática da Seção 2", () => {
         expect(again.traces.map((t) => t.path.d)).toEqual(set.traces.map((t) => t.path.d));
         const other = generateCircuits(layoutFor(c), { seed: "outra-semente" });
         expect(other.traces.map((t) => t.path.d)).not.toEqual(set.traces.map((t) => t.path.d));
-      });
+        // Duas gerações completas (até ~2 s cada em 1920×1080 com o dobro de trilhas da v3): com a suíte
+        // inteira em paralelo, 5 s estouravam por carga da máquina, não por defeito.
+      }, 30_000);
 
       it("dobro da v1 e mínimo da v3 por aparelho, cada alimentadora terminando na sua porta", () => {
         expect(set.feeders.length).toBeGreaterThanOrEqual(2 * c.before);

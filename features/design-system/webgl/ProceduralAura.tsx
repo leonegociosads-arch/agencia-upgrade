@@ -104,9 +104,11 @@ export default function ProceduralAura() {
       renderer.render(scene, camera);
     }
 
-    if (reducedMotion) {
+    if (reducedMotion || !isFinePointer) {
       // Seção 33: versão estática — um frame só, sem `uTime` avançando (Seção 10: nada de
       // distorção/glitch constante quando o SO pede menos movimento).
+      // Toque/celular (dono, 27/11: fluidez no mobile): também um quadro só — o shader de tela cheia
+      // a cada quadro competia com a rolagem; a aura parada continua lá, sem custo contínuo.
       renderFrame(0);
     } else {
       const tick = (time: number) => {

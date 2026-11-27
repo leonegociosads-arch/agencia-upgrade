@@ -25,6 +25,9 @@ function loadEngineModule(): Promise<EngineModule> {
   );
   return engineModulePromise;
 }
+// Dono (27/11, fluidez no celular): o download do motor começa JÁ na avaliação deste módulo (junto com
+// a hidratação), não só depois dela — medido no celular simulado, o motor só ligava ~4 s após o `load`.
+if (typeof window !== "undefined") void loadEngineModule().catch(() => undefined);
 
 /**
  * Palco da Hero UPGRADE CORE (1ª tela): logo no centro, circuitos vindo das bordas, energia

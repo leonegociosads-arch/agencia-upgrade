@@ -79,9 +79,18 @@ function debugEnabled(): boolean {
  * com o dobro de trilhas, fatias em sequência num mesmo quadro somavam ~100 ms). A 1ª fatia roda na
  * hora: um resultado em cache (remount) aplica de forma síncrona, sem quadro vazio.
  */
-function runSliced<T>(it: Generator<void, T, void>, onDone: (value: T) => void, budgetMs = 10): () => void {
+function runSliced<T>(it: Generator<void, T, void>, onDone: (value: T) => void, budgetMs = 10, eager = false): () => void {
   let cancelled = false;
   let raf = 0;
+  // `eager` (antes da intro, nada animando): entre fatias, cede via MessageChannel (tarefa nova — toque
+  // e pintura passam entre elas) em vez de esperar o próximo quadro. Com a página ocupada carregando,
+  // cada quadro demorava; medido no celular simulado, as trilhas levavam ~3,7 s de relógio para ~0,5 s
+  // de CPU.
+  const channel = eager && typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
+  const schedule = () => {
+    if (channel) channel.port2.postMessage(0);
+    else raf = requestAnimationFrame(step);
+  };
   const step = () => {
     raf = 0;
     if (cancelled) return;
@@ -89,17 +98,20 @@ function runSliced<T>(it: Generator<void, T, void>, onDone: (value: T) => void, 
     for (;;) {
       const r = it.next();
       if (r.done) {
+        channel?.port1.close();
         onDone(r.value);
         return;
       }
       if (performance.now() - t0 > budgetMs) break;
     }
-    raf = requestAnimationFrame(step);
+    schedule();
   };
+  if (channel) channel.port1.onmessage = step;
   step();
   return () => {
     cancelled = true;
     if (raf) cancelAnimationFrame(raf);
+    channel?.port1.close();
   };
 }
 
@@ -156,6 +168,18 @@ export class HeroCoreEngine {
   private fps = 0;
   private workMs = 0;
   private scrolledAway = false;
+  /**
+   * Modo leve (dono, 27/11: "ficou muito travada no mobile"): aparelho de toque ou tela estreita.
+   * Medido (390×844, DPR 3, CPU 4×): o custo é o JavaScript por quadro (canvas dos pulsos + render
+   * WebGL), não pintura/layout. No modo leve: a logo 3D renderiza a 30 fps (a luz no contorno não
+   * perde nada visível) e, enquanto a pessoa ROLA, a Hero inteira cai para 30 fps — o processador
+   * fica para a rolagem.
+   */
+  private readonly lite: boolean =
+    typeof window !== "undefined" && (window.matchMedia?.("(hover: none), (pointer: coarse)").matches === true || window.innerWidth < 900);
+  private scrollingUntil = 0;
+  private tickCount = 0;
+  private lastSceneMs = 0;
 
   constructor(
     private readonly el: HeroCoreElements,
@@ -179,7 +203,10 @@ export class HeroCoreEngine {
   // ---------------------------------------------------------------------------------------------
 
   start() {
-    const wantWebGL = !heroCoreStore.webglFailed && hasWebGL();
+    // Modo leve (celular): logo vetorial 2D (mesmos degradês amostrados + contorno energizado em
+    // Canvas 2D) no lugar do 3D, se `C.quality.webglOnLite` for false — medido no celular simulado, o
+    // Three.js custava ~2,7 s de CPU no carregamento e metade do trabalho de cada quadro.
+    const wantWebGL = !heroCoreStore.webglFailed && hasWebGL() && (!this.lite || C.quality.webglOnLite);
     this.mode = wantWebGL ? "pending" : "fallback";
     this.el.stage.dataset.mode = this.mode;
     this.relayout();
@@ -331,10 +358,18 @@ export class HeroCoreEngine {
       traceFraction: this.quality === "reduced" ? C.quality.reducedTraceFraction : 1,
       renewals: heroCoreStore.renewals,
     });
-    this.cancelCircuits = runSliced(steps, (set) => {
-      this.cancelCircuits = null;
-      if (!this.destroyed && this.layout === layout) this.applyCircuits(set, layout);
-    });
+    // Antes da intro começar não há nada animando no palco: fatias maiores (30 ms) terminam as trilhas
+    // ~3× mais rápido e a página ainda responde a cada ~30 ms. Depois (resize/qualidade), 10 ms.
+    const beforeIntro = !heroCoreStore.started;
+    this.cancelCircuits = runSliced(
+      steps,
+      (set) => {
+        this.cancelCircuits = null;
+        if (!this.destroyed && this.layout === layout) this.applyCircuits(set, layout);
+      },
+      beforeIntro ? 30 : 10,
+      beforeIntro,
+    );
   }
 
   private applyCircuits(set: CircuitSet, layout: StageLayout) {
@@ -445,13 +480,16 @@ export class HeroCoreEngine {
 
     let raf = 0;
     const onScroll = () => {
+      this.scrollingUntil = performance.now() + 180;
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         const y = window.scrollY;
         if (!this.scrolledAway && y > C.indicator.hideAfterScrollPx) this.scrolledAway = true;
         else if (this.scrolledAway && y < C.indicator.showBelowScrollPx) this.scrolledAway = false;
-        this.el.indicator.dataset.away = this.scrolledAway ? "true" : "false";
+        // só escreve quando muda: reescrever o mesmo atributo a cada quadro de rolagem invalidava estilo
+        const away = this.scrolledAway ? "true" : "false";
+        if (this.el.indicator.dataset.away !== away) this.el.indicator.dataset.away = away;
       });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -497,6 +535,9 @@ export class HeroCoreEngine {
         return;
       }
     }
+    // Modo leve: durante a rolagem, um quadro sim, um não (o `dt` acumula no quadro seguinte).
+    this.tickCount++;
+    if (this.lite && nowMs < this.scrollingUntil && this.tickCount % 2 === 1) return;
     const t = heroCoreStore.introTime(nowMs) ?? 0;
     let dt = this.lastNow ? (nowMs - this.lastNow) / 1000 : 0;
     const interval = dt;
@@ -655,6 +696,12 @@ export class HeroCoreEngine {
     // Logo
     const keyDrift = this.introDone && !still ? C.light.keyDrift.amplitude * Math.sin((2 * Math.PI * t) / C.light.keyDrift.periodS) : 0;
     if (this.mode === "webgl" && this.scene) {
+      // Modo leve: logo 3D a no máximo ~30 fps, por tempo (não por paridade de quadro — durante a
+      // rolagem a Hero já está a 30 fps e a paridade derrubaria a logo para 15). 1º quadro e "still"
+      // sempre desenham.
+      const nowMs = performance.now();
+      if (this.lite && !still && this.webglFirstFrame && nowMs - this.lastSceneMs < 28) return;
+      this.lastSceneMs = nowMs;
       const frame: LogoSceneFrame = { now: t, ...p, energy: breath, portActivation: p.portActivation, breathing: this.introDone && !still, keyDrift };
       this.scene.render(frame);
       if (!this.webglFirstFrame) {

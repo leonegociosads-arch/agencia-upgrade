@@ -455,7 +455,8 @@ export const HERO_CORE_CONFIG = {
   quality: {
     dprCap: {
       desktop: { high: 2.0, balanced: 1.5, reduced: 1.0 },
-      mobile: { high: 1.75, balanced: 1.5, reduced: 1.0 },
+      // dono (27/11, fluidez no celular): teto 1,75 → 1,5 no modo alto
+      mobile: { high: 1.5, balanced: 1.25, reduced: 1.0 },
     },
     downgradeFrameMs: 22,
     /** Intervalo estável perto de 33,3 ms = tela a 30 Hz / economia de energia: não é lentidão. */
@@ -467,6 +468,11 @@ export const HERO_CORE_CONFIG = {
     reducedTraceFraction: 0.7,
     /** Tempo máximo esperando o WebGL antes de começar a intro com o fallback SVG. */
     webglWaitMs: 1400,
+    /**
+     * Dono (27/11, "máximo de fluidez no mobile"): no modo leve (toque ou tela < 900 px) a logo é a
+     * vetorial 2D — sem carregar o Three.js. `true` devolve o 3D ao celular.
+     */
+    webglOnLite: false,
   },
 
 } as const;
