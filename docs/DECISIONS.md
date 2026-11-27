@@ -2559,3 +2559,66 @@ lotes**) + revisões de arte/motion e técnica. Tabela do que foi relaxado na di
   tamanho); a meta é garantida por até 3 variantes — no pior caso o gerador gasta ~3× a CPU (em fatias).
 - No remount, o 3D recompila (contexto WebGL novo) e entra por crossfade sobre o vetor energizado.
 - Medições em Chromium desta máquina; celular emulado por viewport; Safari/Firefox não testados.
+
+## Hero Upgrade Core — v3 (27/11/2026): trilha sem brilho parado e o dobro de trilhas de novo
+
+Pedido do dono (gostou da v2): (1) remover o trecho levemente aceso e mais grosso que ficava nas trilhas
+junto à logo antes de a luz chegar; (2) dobrar de novo as trilhas, com caminhos mais complexos e mais
+curvas. Ponto de restauração da v2: tag `checkpoint-2026-11-27-hero-v2`. Tabela do que mudou na direção
+de arte: `docs/hero-core/ART-DIRECTION.md`, "Revisão v3".
+
+### 1. Sem trecho aceso (tag `checkpoint-2026-11-27-hero-v3-sem-brilho`)
+
+- `traceLayer` desenhava, o tempo todo, sobre cada alimentadora um "trecho energizado" (últimos 3 × P,
+  `#0C5C33`, 1,5 px) e um "dedo de contato" (0,5 × P, 2 px) — era o que o dono via. Os dois saíram.
+- Uma trilha estrutural única para tudo (alimentadora, secundária, ramal), do começo ao fim: `#07351F`,
+  1,0 px (celular 0,8), α 0,6 (antes alimentadora 1,25 px α 0,75; ramal α 0,45).
+- Portas em repouso apagadas (antes ponto quente 0,10): o ponto quente só acende na chegada e some em
+  ~650 ms. O lampejo da logo na chegada continua; o rastro do pulso acompanha o pulso e some com ele.
+- Prova (1440, anel entre o halo e a logo, pixels de trilha): verde mediano **74** na v2 → **16** na v3;
+  p95 32 sem pulso passando (sobe só com o pulso). Zoom: `v3-zoom-logo-v2-vs-v3-final.png`.
+
+### 2. O dobro de trilhas, caminhos mais complexos
+
+- Grade mais fina: P = conjunto/26 no desktop e /28 no celular, mínimo 10 px (1440: P 14; 390: P 12) —
+  cabe o dobro de linhas por faixa e de corredores. Barramentos de até 5 linhas; faixas com mais portas.
+- Mais curvas: até 10 dobras (desktop) / 7 (celular); inícios mais longe da linha da porta
+  (`router.startSpread`), ruído de custo 1,3 com manchas de 3,5 × P, 9 "componentes" invisíveis, desvio
+  intermediário 60 %. Média de dobras no desktop 3,3–5,6 (v2: 2,5–3,8).
+- Alimentadoras (testes): 1920 54 · 1440 63 · 1366 57 · **1280 47** · tablet 44 · 430 40 · 390 36 ·
+  360 36 · 844×390 32 (v2: 33/32/31/30/23/19/20/18/16). No palco real de 1440×900 (831 px): 59–60.
+  O 1280×720 é o mais apertado (palco de 651 px): ficou em 47–54 — o máximo com a regra de zero
+  cruzamentos e folga de 1 × P. Mínimos v3 nos testes: desktop 45, tablet 40, celular 34, paisagem 28.
+- Custo: o roteador agora carimba as folgas das trilhas aceitas de forma INCREMENTAL na grade (antes
+  recarimbava ~500 segmentos a cada busca: −35 a −45 % de CPU), tenta a busca direta antes do
+  preenchimento de alcance e usa A* mais guloso. CPU total (Node, JIT quente): 1440 ~250 ms, celular
+  ~50 ms; a geração roda em fatias de ≤ ~10 ms POR QUADRO (requestAnimationFrame), com a grade e o
+  planejamento de portas também em passos (maior passo ~30–50 ms no Node).
+- Pulsos proporcionais (aleatório por trilha, sem ondas, equilíbrio entre bordas): desktop 40
+  simultâneos / 6,0 por s; xl 44 / 6,4; notebook 36 / 5,6; tablet 28 / 5,0; celular 20 / 4,4; pequeno
+  18 / 4,0; reduzido 12 / 2,0.
+
+### Validação v3 (build de produção no :3300, Chromium com GPU)
+
+- Capturas `scratchpad/hero-core/shots/v3-*.png`: 1440×900, 1920×1080, 1366×768, 390×844, 360×800 em
+  t = 0 / 2 / 3 / 6 / 30 s; zooms `v3-zoom-logo-v2-vs-v3.png` e `v3-zoom-logo-v2-vs-v3-final.png`.
+- 20 s de operação: 1440 — 3,8 emissões/s; por borda E 0,90 · D 0,95 · T 0,90 · B 1,05 por s; menor
+  intervalo 94 ms; CV 0,85; 0 emissões no mesmo quadro; 0/985 quadros sem pulso; até 14 simultâneos.
+  390 — 3,65/s; E 0,80 · D 0,95 · T 1,15 · B 0,75; menor intervalo 97 ms; CV 0,97; 0/1201 sem pulso.
+- Celular com CPU 4× mais lenta (CDP): 59,8–60 fps, p95 do quadro 16,8 ms, 0–1 quadro > 50 ms em 15 s,
+  trabalho 4,5–7,4 ms/quadro. Na CPU normal: trilhas prontas 0,25 s depois do motor; com 4×: ~1,7 s
+  (o carregamento da página em si leva ~5 s nessa emulação).
+- 1ª visita sem cache: CLS 0–0,0001. A maior tarefa do chunk da Hero ficou em 78–85 ms (v2: 74–76 ms),
+  276–334 ms só na 1ª rodada de um navegador recém-aberto; o roteamento não passa de ~10 ms por quadro.
+- 3 min de operação (1440): pool fixo em 40, 64 trilhas, 231 nós no SVG (constante; menos que na v2
+  porque saíram os trechos acesos), 60 fps, 3 renovações, ~5,0 emissões/s (E 28 % · D 23 % · T 28 % ·
+  B 20 %), nenhum erro. Heap após GC 22,17 → 22,47 MB (+0,3 MB em 3 min, achatando: +0,01 MB no último
+  minuto) — a vigiar numa sessão longa, sem sinal de vazamento contínuo.
+- lint, tsc, vitest (137 arquivos / 897 testes) e build OK; `graphify update .`.
+
+### Limitações v3
+
+- 1280×720 (palco baixo) fica em 47–54 alimentadoras, abaixo dos ~60 pedidos: é o que coube sem cruzar
+  e sem colar trilhas. Celular 34–40 (meta ~36–40) a 60 fps mesmo com CPU 4× mais lenta.
+- O lado direito ainda tem um barramento reto longo em algumas resoluções (as portas da borda verde
+  ficam alinhadas com a borda do palco).
