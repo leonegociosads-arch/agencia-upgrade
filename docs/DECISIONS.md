@@ -2541,6 +2541,9 @@ lotes**) + revisões de arte/motion e técnica. Tabela do que foi relaxado na di
 - 20 s de operação gravados (`v2-operacao-*.webm/.json`): 1440 — 2,1 emissões/s, intervalo mínimo 97 ms,
   CV dos intervalos 0,82 (irregular, não periódico), 0 emissões no mesmo quadro, quadros sem pulso
   12/1060; 390 — 2,1/s, mínimo 99 ms, CV 1,03, sem pulso em 33/1201 (antes do ajuste de taxa: 307/1201).
+  Build final (com o equilíbrio entre bordas), 20 s: 1440 — 2,65/s, por borda E 0,60 · D 1,10 · T 0,35 ·
+  B 0,60 por s (23/42/13/23 %; antes 11/47/25/16 %), mínimo 96 ms, CV 0,89, 0/1105 quadros sem pulso;
+  390 — 2,1/s, E 0,65 · D 0,35 · T 0,50 · B 0,60, mínimo 101 ms, 6/1201 quadros sem pulso.
 - 3 min de operação (1440): pool fixo em 24, heap 15,6–15,7 MB sem crescimento, 233–235 nós no SVG,
   60 fps, 3 renovações, ~3,1 emissões/s, nenhum erro.
 - 1ª visita sem cache (3 rodadas): maior quadro antes 1 324 ms (1440) / 1 234 ms (390), quase todo
