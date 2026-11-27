@@ -251,9 +251,10 @@ export const HERO_CORE_CONFIG = {
       xl: { max: 26, rate: 3.6 },
       desktop: { max: 24, rate: 3.4 },
       notebook: { max: 20, rate: 2.8 },
-      tablet: { max: 14, rate: 2.0 },
-      mobile: { max: 11, rate: 1.6 },
-      mobileSmall: { max: 10, rate: 1.4 },
+      tablet: { max: 16, rate: 3.0 },
+      /** Medido em 26/11: com 1,6/s o celular ficava sem pulso na tela em ~26 % dos quadros. */
+      mobile: { max: 12, rate: 2.6 },
+      mobileSmall: { max: 11, rate: 2.4 },
       reduced: { max: 8, rate: 1.2 },
     },
   },

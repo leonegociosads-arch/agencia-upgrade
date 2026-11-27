@@ -21,6 +21,41 @@ Fontes consultadas: `scratchpad/hero-core/SPEC.md`, as três referências em `sc
 
 ---
 
+## Revisão de 26/11/2026 — o que foi relaxado e por quê
+
+Pedido do dono depois de ver a Hero rodando ("incrível"): **no mínimo o dobro de trilhas** chegando à
+logo, trilhas **mais realistas, como uma placa de verdade** (curvas e desvios, não tão retas) e pulsos
+saindo **aleatórios de cada lado, sem ondas nem vários de uma vez**, alimentando a logo continuamente.
+Aplicado com as revisões de arte (`REVIEW-ART.md`) e técnica (`REVIEW-TECH.md`). As seções abaixo
+continuam valendo, EXCETO no que esta tabela relaxa:
+
+| Seção | Antes | Agora | Por quê |
+|---|---|---|---|
+| 2.5 Portas | 15 portas fixas (tabela u/v) | **faixas de porta** no contorno real; uma porta por linha da subgrade P/2 cujo raio toca a logo na faixa; barramentos de até 3 linhas a P/2, ≥ 1 × P entre barramentos; curvas inferiores com chegada a 45° | o dobro de trilhas não cabe em 15 pontos; portas nascem da geometria real |
+| 2.7 Famílias | contagem fixa por borda | **meta por aparelho**: desktop ≥ 30, tablet ≥ 22, celular ≥ 18, paisagem baixa ≥ 16 alimentadoras (antes 15/11/9/8) + 2–6 secundárias | pedido do dono (2×); a densidade vem das alimentadoras, não das pontas soltas |
+| 2.2 Dobras/segmentos | ≤ 3 dobras (desktop) / 2; segmento após dobra ≥ 1,5 × P; entrada ≥ 3 × P | ≤ **6 / 4** dobras; segmento ≥ **1 × P**; entrada ≥ **2 × P** | roteamento de placa (A* octilinear) com desvios e jogs |
+| 2.6 Moldura invisível | última dobra 0–3 × P além do halo | **0–6 × P**, sorteada por trilha; seguidores do barramento dobram em paralelo ao líder | mais variação; as últimas dobras não formam um retângulo |
+| 2.8 Barramentos | corrida mínima de 6 × P | linhas do barramento são **paralelas do líder** (a P/2; nas diagonais 0,71 × P/2) | como um barramento de placa real |
+| 2.9 Densidade | ocupação 18/12/6 %; 5 zonas de silêncio (desktop) | sem teto explícito de ocupação (a densidade sai da meta 2×); **3 zonas (desktop) / 2 (celular), raio ~30 % menor**; atravessá-las custa 2,5× | mais trilhas sem perder o espaço negativo |
+| 2.10 Cruzamentos | até 2 no desktop | **0** (mantido do 1º round) | mais limpo |
+| 3.2 Emissão | Poisson global + ondas a cada 9–15 s + rajadas de dados | **um relógio por alimentadora** (taxa média × 0,7–1,3; intervalo × 0,4–1,6), ≥ 90 ms entre duas emissões quaisquer, sem ondas nem rajadas; limites ×2 (desktop 24 simultâneos / 3,4 por s; celular 11 / 1,6); 35 % por borda; 3 s por trilha | aleatório e contínuo, de todos os lados |
+| 6 (Fase 4) Ativação | onda simultânea em 2,40 s chegando por lado | **12–16 pulsos finos** (celular 10–12) de todos os lados com chegadas sorteadas em 2,55–3,25 s, ≥ 50 ms entre chegadas; a ativação da logo continua amarrada ao horário | "sem ondas"; o pico vira uma chegada em cascata |
+| 6.1 Operação | ondas e rajadas periódicas | removidas | idem |
+| 5 Contorno | toda chegada = luz viajando (≤ 22 %, 2 regiões) | toda chegada = **ponto quente + lampejo local** (18–28 px, 12 % do contorno); luz longa viajando só a cada **4–7 s**; corpos acesos ≤ **30 %** (pico ≤ 40 %), até 3 regiões | com ~3 chegadas/s o limite antigo recusava reações; separar reação local de luz viajante evita o "neon" |
+| 5 Pontos quentes | repouso 0,30 respirando 0,08; brilho 22 px | repouso **0,10**, respiram (0,04) só as portas alimentadas há < 2 s; brilho **14 px** | sem "estrelinhas" em volta da logo |
+
+Ajustes de arte do mesmo round (dentro do espírito das seções 4 e 5): pose 2,5° / −3° (antes 4° / −6°:
+expunha a parede da peça verde junto ao corte e engrossava o nome); paredes verdes `#05301A` sem
+emissão; parede branca `#3A4046`; nome com extrusão 0,018 e parede `#1C2024`; base do contorno 0,12;
+pico 1,8 com frente e cauda suaves; estágio de alimentação com k branco 0,35 (sem "plástico cinza");
+vetor do SSR com opacidade k^2,2 (a mesma mistura do WebGL — sem cintilar na troca); indicador aparece
+em 4,2 s.
+
+**Mantido sem exceção:** logo dominante, fundo #000, sem flash, nenhuma trilha no vão do U / corte verde /
+cunha / respiro, só 0°/45°/90°, pose fixa, persistência, passagem para o texto, celular leve.
+
+---
+
 ## 0. Medidas da marca (tiradas do PNG oficial, 1254 × 1254 px)
 
 Medidas feitas por amostragem de pixels em `logo-oficial-com-nome.png`. São **alvos de conferência**;
@@ -235,7 +270,7 @@ opacidade dos pulsos.
 - **Fusões**: uma trilha secundária pode se fundir a uma alimentadora a 45°, no máximo **1 fusão por
   alimentadora**, sempre a ≥ 4 × P do halo, marcada com pad de via.
 
-### 2.5 Pontos de conexão (portas) na logo
+### 2.5 Pontos de conexão (portas) na logo — *relaxado em 26/11 (faixas de porta)*
 
 Coordenadas normalizadas na caixa do conjunto (u da esquerda para a direita, v de cima para baixo),
 medidas no PNG. A implementação encaixa cada porta no ponto mais próximo do contorno reconstruído
@@ -274,7 +309,7 @@ vão do U, no corte verde, na cunha ou no respiro entre símbolo e nome.
 4. Validação na revisão: traçar o envoltório convexo de todas as últimas dobras + terminais próximos.
    Se ele lembrar um retângulo ou elipse com folga constante, o gerador precisa de outra semente.
 
-### 2.7 Famílias por borda
+### 2.7 Famílias por borda — *relaxado em 26/11 (meta 2×)*
 
 | Janela | Esquerda | Direita | Topo | Base | Cantos | Total | Alimentadoras |
 |---|---|---|---|---|---|---|---|
@@ -466,7 +501,7 @@ sprites pré-renderizados (sem `shadowBlur`).
   do pulso). A cabeça passa por baixo da borda da logo; não pode "pular" por cima dela.
 - Pulsos andam a velocidade constante (movimento linear); nenhuma tween GSAP por pulso.
 
-### 3.2 Emissão e limites
+### 3.2 Emissão e limites — *relaxado em 26/11 (relógio por trilha, sem ondas)*
 
 | Parâmetro | 1920 | 1440 | Notebook | Tablet | Celular 390–430 | Celular 360 | Qualidade reduzida |
 |---|---|---|---|---|---|---|---|
@@ -655,7 +690,7 @@ intro.
 
 As fases se sobrepõem 100–250 ms de propósito; nenhuma fase "espera" a outra terminar.
 
-### 6.1 Operação permanente
+### 6.1 Operação permanente — *relaxado em 26/11 (sem ondas/rajadas)*
 
 - **Respiração global** da energia: `E(t) = 0,96 + 0,025·sen(2πt/7,3) + 0,015·sen(2πt/11,9 + 1,3)`,
   entre 0,92 e 1,0. Os períodos não têm múltiplo comum curto: não há loop perceptível. A energia nunca

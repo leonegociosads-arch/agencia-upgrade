@@ -111,7 +111,7 @@
 }
 
 .stage:not([data-engine]) .indicator {
-  animation: hcFadeIn 0.4s ease-out 3.6s both;
+  animation: hcFadeIn 0.4s ease-out 4.2s both;
 }
 
 @keyframes hcLitWhite {

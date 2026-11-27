@@ -10,7 +10,7 @@
 import gsap from "gsap";
 import { HERO_CORE_CONFIG, initialQuality, resolvePulseLimits, type QualityLevel } from "../config/heroCoreConfig";
 import { computeStageLayout, type StageLayout } from "../layout/stageLayout";
-import { generateCircuits, renewSecondary, subsetCircuits, type CircuitSet, type CircuitTrace } from "../circuits/generateCircuits";
+import { generateCircuitsSteps, renewSecondary, subsetCircuits, type CircuitSet, type CircuitTrace } from "../circuits/generateCircuits";
 import { createRng, type Rng } from "../circuits/prng";
 import { heroCoreStore } from "../state/heroCoreStore";
 import { PulseSystem, type ArrivalEvent } from "../energy/pulseSystem";
@@ -73,6 +73,36 @@ function debugEnabled(): boolean {
   return process.env.NODE_ENV !== "production" || (window as unknown as { __HERO_CORE_DEBUG__?: boolean }).__HERO_CORE_DEBUG__ === true;
 }
 
+/**
+ * Executa um gerador em fatias de ~`budgetMs` (a 1ª fatia na hora — um resultado em cache aplica de
+ * forma síncrona, sem quadro vazio no remount). Devolve a função de cancelamento.
+ */
+function runSliced<T>(it: Generator<void, T, void>, onDone: (value: T) => void, budgetMs = 8): () => void {
+  let cancelled = false;
+  const channel = typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
+  const schedule = () => (channel ? channel.port2.postMessage(0) : setTimeout(step, 0));
+  const step = () => {
+    if (cancelled) return;
+    const t0 = performance.now();
+    for (;;) {
+      const r = it.next();
+      if (r.done) {
+        channel?.port1.close();
+        onDone(r.value);
+        return;
+      }
+      if (performance.now() - t0 > budgetMs) break;
+    }
+    schedule();
+  };
+  if (channel) channel.port1.onmessage = step;
+  step();
+  return () => {
+    cancelled = true;
+    channel?.port1.close();
+  };
+}
+
 function idle(timeout = 300): Promise<void> {
   return new Promise((resolve) => {
     const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
@@ -114,6 +144,8 @@ export class HeroCoreEngine {
   private readonly drawOverride = new Map<string, number>();
   /** Rebaixamento gradual: trilhas que saem recolhem antes de o conjunto reduzido assumir. */
   private reduce: { next: CircuitSet; removed: string[]; start: number } | null = null;
+  /** Geração de circuitos em andamento (fatias); cancelada por um novo relayout ou destroy. */
+  private cancelCircuits: (() => void) | null = null;
   // qualidade adaptativa
   private winStart = 0;
   private winFrames = 0;
@@ -172,6 +204,7 @@ export class HeroCoreEngine {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.cancelCircuits?.();
     this.stopTicker();
     this.cleanups.forEach((fn) => fn());
     this.cleanups.length = 0;
@@ -277,20 +310,7 @@ export class HeroCoreEngine {
     this.reduce = null;
     this.retracts.clear();
     this.drawOverride.clear();
-    const set = generateCircuits(layout, {
-      traceFraction: this.quality === "reduced" ? C.quality.reducedTraceFraction : 1,
-      renewals: heroCoreStore.renewals,
-    });
-    this.set = set;
-    this.energy.registerPorts(set.feeders.map((f) => f.port!).filter(Boolean));
-    this.traceLayer.build(set, layout);
     this.resizeCanvases();
-    const limits = resolvePulseLimits(layout.device, layout.viewportW, this.quality);
-    const pulseParams = { device: layout.device, maxConcurrent: limits.max, ratePerS: limits.rate, quality: this.quality };
-    if (!this.pulses) {
-      this.pulses = new PulseSystem(pulseParams, this.rng, (e) => this.onArrival(e));
-    } else this.pulses.setParams(pulseParams);
-    this.pulses.setCircuits(set);
     // Caixa da logo (fallback SVG) e variáveis do palco
     const box = layout.lockupBox;
     const s = this.el.logoBox.style;
@@ -305,9 +325,32 @@ export class HeroCoreEngine {
       layout.pose === "3d" ? `perspective(${rig.focalPx.toFixed(1)}px) rotateX(${(-rig.rotationX * 180) / Math.PI}deg) rotateY(${(rig.rotationY * 180) / Math.PI}deg)` : "";
     stage.dataset.device = layout.device;
     this.el.indicator.hidden = !layout.indicatorVisible;
+    // Circuitos: gerados em fatias (sem tarefa longa); em cache (remount), aplicam na hora.
+    this.cancelCircuits?.();
+    const steps = generateCircuitsSteps(layout, {
+      traceFraction: this.quality === "reduced" ? C.quality.reducedTraceFraction : 1,
+      renewals: heroCoreStore.renewals,
+    });
+    this.cancelCircuits = runSliced(steps, (set) => {
+      this.cancelCircuits = null;
+      if (!this.destroyed && this.layout === layout) this.applyCircuits(set, layout);
+    });
+  }
+
+  private applyCircuits(set: CircuitSet, layout: StageLayout) {
+    this.set = set;
+    this.energy.registerPorts(set.feeders.map((f) => f.port!).filter(Boolean));
+    this.traceLayer.build(set, layout);
+    this.scene?.resize(layout, this.dpr());
+    const limits = resolvePulseLimits(layout.device, layout.viewportW, this.quality);
+    const pulseParams = { device: layout.device, maxConcurrent: limits.max, ratePerS: limits.rate, quality: this.quality };
+    if (!this.pulses) {
+      this.pulses = new PulseSystem(pulseParams, this.rng, (e) => this.onArrival(e));
+    } else this.pulses.setParams(pulseParams);
+    this.pulses.setCircuits(set);
     // Timeline: reconstrói (comprimentos mudaram) e reposiciona a agulha em silêncio
     this.rebuildTimeline();
-    if (!this.running) this.renderOnce();
+    if (!this.running || this.opts.reducedMotion) this.renderOnce();
   }
 
   private resizeCanvases() {
@@ -446,8 +489,9 @@ export class HeroCoreEngine {
     // A intro só começa quando o palco está visível e a logo pronta (WebGL ou fallback decidido).
     if (!heroCoreStore.started) {
       const waited = nowMs - this.readyAt;
+      // sem circuitos ainda (gerando em fatias) a intro espera — o relógio não começa sem trilhas
       const ready = this.mode === "fallback" || this.webglFirstFrame || (this.mode === "webgl" && !!this.scene);
-      if (ready || waited > C.quality.webglWaitMs) heroCoreStore.startIntro(nowMs);
+      if (this.set && (ready || waited > C.quality.webglWaitMs)) heroCoreStore.startIntro(nowMs);
       else {
         this.renderFrame(0);
         return;

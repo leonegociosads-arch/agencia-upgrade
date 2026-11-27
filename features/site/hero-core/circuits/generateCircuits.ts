@@ -655,23 +655,48 @@ function commit(ctx: RouteCtx, vertices: readonly Vec[], owner: string, bus: str
 // Gerador
 // ---------------------------------------------------------------------------------------------
 
-/**
- * Gera os circuitos. Se o roteamento ficar abaixo da meta de alimentadoras do aparelho (o dobro da
- * versão anterior), tenta outra variante determinística da mesma semente (no máximo 3) e fica com a
- * melhor — mesma semente + mesmo palco = mesmo resultado.
- */
+/** Últimos conjuntos gerados (remount / volta de navegação reaproveitam na hora, sem flash). */
+const resultCache = new Map<string, CircuitSet>();
+const RESULT_CACHE_SIZE = 4;
+
+function cacheKey(layout: StageLayout, options: GenerateOptions): string {
+  const renewals = options.renewals ? [...options.renewals.entries()].sort().map(([k, v]) => `${k}:${v}`).join(",") : "";
+  return [options.seed ?? C.seed, layout.width, layout.height, layout.viewportW, layout.viewportH, layout.pose, options.traceFraction ?? 1, renewals].join("|");
+}
+
+/** Versão síncrona (testes, renovação): consome todos os passos de `generateCircuitsSteps`. */
 export function generateCircuits(layout: StageLayout, options: GenerateOptions = {}): CircuitSet {
+  const it = generateCircuitsSteps(layout, options);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * Gera os circuitos em PASSOS (`yield` entre portas/barramentos): o motor executa em fatias de poucos
+ * ms, sem tarefa longa no carregamento (revisão técnica — o roteamento custa ~100–350 ms de CPU).
+ * Se o roteamento ficar abaixo da meta de alimentadoras do aparelho (o dobro da versão anterior),
+ * tenta outra variante determinística da mesma semente (no máximo 3) e fica com a melhor — mesma
+ * semente + mesmo palco = mesmo resultado.
+ */
+export function* generateCircuitsSteps(layout: StageLayout, options: GenerateOptions = {}): Generator<void, CircuitSet, void> {
+  const key = cacheKey(layout, options);
+  const cached = resultCache.get(key);
+  if (cached) return cached;
   const target = perDevice(C.layout.feederTarget, layout.device);
   let best: CircuitSet | null = null;
   for (let variant = 0; variant < 3; variant++) {
-    const set = generateOnce(layout, options, variant);
+    const set: CircuitSet = yield* generateOnce(layout, options, variant);
     if (!best || set.feeders.length > best.feeders.length) best = set;
     if (best.feeders.length >= target) break;
   }
+  resultCache.set(key, best!);
+  if (resultCache.size > RESULT_CACHE_SIZE) resultCache.delete(resultCache.keys().next().value!);
   return best!;
 }
 
-function generateOnce(layout: StageLayout, options: GenerateOptions, variant: number): CircuitSet {
+function* generateOnce(layout: StageLayout, options: GenerateOptions, variant: number): Generator<void, CircuitSet, void> {
   const seed = options.seed ?? C.seed;
   const P = layout.pitch;
   const device = layout.device;
@@ -685,6 +710,7 @@ function generateOnce(layout: StageLayout, options: GenerateOptions, variant: nu
 
   // ---- Portas e raios reservados ----
   const ports = planPorts(layout, obstacles, rng);
+  yield;
   for (const p of ports) for (const n of rayNodes(layout, grid, p, C.router.corridor * P)) ctx.reserved.set(n, p.bus);
 
   // ---- Vias das secundárias (reservadas antes: as alimentadoras desviam delas) ----
@@ -759,7 +785,9 @@ function generateOnce(layout: StageLayout, options: GenerateOptions, variant: nu
     members.sort((a, b) => a.line - b.line);
     const waypoint = rng.chance(wpChance);
     let leader: { p: PortPlan; v: Vec[] } | null = null;
-    members.forEach((p, m) => {
+    for (let m = 0; m < members.length; m++) {
+      yield;
+      const p = members[m];
       const owner = `feeder-${p.id}`;
       // Seguidor do barramento: a trilha do líder deslocada para o raio desta porta (dobram juntas).
       if (leader) {
@@ -775,7 +803,7 @@ function generateOnce(layout: StageLayout, options: GenerateOptions, variant: nu
           if (v && validator.check(v, { owner, bus: p.bus, feeder: true })) {
             commit(ctx, v, owner, p.bus);
             pushFeeder(p, v, sideOfStart(v[0], layout));
-            return;
+            continue;
           }
         }
       }
@@ -804,11 +832,12 @@ function generateOnce(layout: StageLayout, options: GenerateOptions, variant: nu
           pushFeeder(p, v, sideOfStart(v[0], layout));
         }
       }
-    });
+    }
   }
 
   // ---- Secundárias (até as vias reservadas) ----
   for (const via of vias) {
+    yield;
     const gen = options.renewals?.get(via.slot) ?? 0;
     const t =
       gen === 0
