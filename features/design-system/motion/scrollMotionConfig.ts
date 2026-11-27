@@ -6,11 +6,6 @@
  * suavização do scrub (Seção 9: "scrub suave").
  */
 
-/** Mesmo breakpoint de `getSceneDistance()` (`motionConfig.ts`) e do CSS da Home — um só limite
- * "mobile" em todo o projeto, nunca um segundo número solto por arquivo. */
-export const DESKTOP_SCROLL_QUERY = "(min-width: 641px)";
-export const MOBILE_SCROLL_QUERY = "(max-width: 640px)";
-
 /**
  * Fator de scrub — nunca `true` (resposta rígida e instantânea ao pixel do scroll). Um número
  * introduz suavização: o GSAP persegue a posição alvo com esse tempo de atraso (em segundos), o
@@ -20,6 +15,3 @@ export const SCRUB = {
   /** Movimentos de acompanhamento simples (parallax, fade de saída do Hero). */
   smooth: 0.6,
 } as const;
-
-/** Escala do grafismo do Hero ao rolar (Seção 4: "logo/símbolo muda de escala"). */
-export const HERO_GRAPHIC_SCALE = 1.15;

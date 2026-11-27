@@ -1,10 +1,15 @@
 /**
- * Pulsos de energia sobre as trilhas (Seção 3): tipos, emissão de Poisson, limites, cooldowns e
- * chegadas às portas. Lógica pura (sem DOM): o Canvas 2D só desenha o que está aqui.
+ * Pulsos de energia sobre as trilhas (Seção 3): tipos, emissão, limites, cooldowns e chegadas às
+ * portas. Lógica pura (sem DOM): o Canvas 2D só desenha o que está aqui.
  *
- * - Pool fixo do tamanho do máximo simultâneo (cheio → não emite; nunca rouba pulso em trânsito).
- * - Velocidade constante (movimento linear) com delta time; nada de tween por pulso.
- * - Ondas de ativação vivem num pool próprio pequeno (são raras e não contam no limite de pulsos).
+ * Revisão de 26/11/2026 (P0.3, pedido do dono: pulsos saindo ALEATÓRIOS de cada lado, sem ondas nem
+ * lotes, alimentando a logo continuamente):
+ * - cada alimentadora tem o SEU relógio: taxa = média × (0,7–1,3) sorteado por trilha; o próximo
+ *   intervalo = média × (0,4 + 1,2 × sorteio) — sem período comum, sem sincronia entre trilhas;
+ * - entre duas emissões quaisquer há pelo menos 90 ms (nada sai "em lote");
+ * - sem ondas de operação nem rajadas de dados: o ponto de dados é só mais um tipo no sorteio.
+ * Limites que continuam: pool fixo (cheio → não emite, nunca rouba pulso em trânsito), 35 % por
+ * borda, 3 s por trilha, 700 ms entre chegadas na mesma porta. Velocidade constante com delta time.
  */
 
 import { HERO_CORE_CONFIG, pick, type DeviceClass, type QualityLevel } from "../config/heroCoreConfig";
@@ -15,7 +20,7 @@ import { SAMPLE_STEP } from "../circuits/tracePath";
 
 const C = HERO_CORE_CONFIG;
 
-export type PulseType = "thin" | "long" | "data" | "secondary" | "wave";
+export type PulseType = "thin" | "long" | "data" | "secondary";
 
 export interface Pulse {
   type: PulseType;
@@ -25,12 +30,10 @@ export interface Pulse {
   speed: number;
   length: number;
   trail: number;
-  /** Para ondas: momento (s do relógio da Hero) em que a frente partiu de s = 0. */
-  launchedAt: number;
   holdLeft: number;
   nextHoldIndex: number;
   arrived: boolean;
-  /** Fator visual extra (pulsos da 1ª transmissão, ondas do pico). */
+  /** Fator visual extra (pulsos da 1ª transmissão e da ativação). */
   boost: number;
 }
 
@@ -47,8 +50,15 @@ export interface PulseParams {
   quality: QualityLevel;
 }
 
+interface FeederClock {
+  /** Fator próprio da trilha (0,7–1,3 × a taxa média). */
+  readonly k: number;
+  /** Próxima emissão (s do relógio da Hero); 0 = ainda não agendada. */
+  next: number;
+}
+
 function makePulse(): Pulse {
-  return { type: "thin", trace: null, s: 0, speed: 0, length: 0, trail: 0, launchedAt: 0, holdLeft: 0, nextHoldIndex: 0, arrived: false, boost: 1 };
+  return { type: "thin", trace: null, s: 0, speed: 0, length: 0, trail: 0, holdLeft: 0, nextHoldIndex: 0, arrived: false, boost: 1 };
 }
 
 function resetPulse(p: Pulse) {
@@ -61,10 +71,11 @@ function resetPulse(p: Pulse) {
 
 export class PulseSystem {
   readonly pool: ObjectPool<Pulse>;
-  readonly waves: ObjectPool<Pulse>;
   private set: CircuitSet | null = null;
   private params: PulseParams;
-  private nextEmissionAt = 0;
+  private readonly clocks = new Map<string, FeederClock>();
+  private secondaryNext = 0;
+  private lastEmitAt = -Infinity;
   private readonly traceCooldown = new Map<string, number>();
   private readonly portArrival = new Map<string, number>();
   private lastDataAt = -Infinity;
@@ -72,10 +83,12 @@ export class PulseSystem {
   private readonly holds = new Map<string, number[]>();
   /** Fator de rampa da emissão (0,4 → 1 no fim da intro). */
   rateFactor = 0;
-  /** Secundários só começam em t = 2,0 s. */
+  /** Secundários e prolongados só depois de t = 2,0 s. */
   ambientEnabled = false;
   emitted = 0;
   arrivals = 0;
+  /** Emissões por borda de origem (diagnóstico de aleatoriedade). */
+  readonly emittedBySide: Record<Edge, number> = { left: 0, right: 0, top: 0, bottom: 0 };
 
   constructor(
     params: PulseParams,
@@ -84,7 +97,6 @@ export class PulseSystem {
   ) {
     this.params = params;
     this.pool = new ObjectPool(params.maxConcurrent, makePulse, resetPulse);
-    this.waves = new ObjectPool(24, makePulse, resetPulse);
   }
 
   setParams(params: PulseParams) {
@@ -96,17 +108,17 @@ export class PulseSystem {
   setCircuits(set: CircuitSet) {
     this.set = set;
     const ids = new Set(set.traces.map((t) => t.id));
-    const fix = (pool: ObjectPool<Pulse>) =>
-      pool.forEachActive((p) => {
-        if (!p.trace || !ids.has(p.trace.id)) pool.release(p);
-        else p.trace = set.traces.find((t) => t.id === p.trace!.id) ?? null;
-      });
-    fix(this.pool);
-    fix(this.waves);
+    this.pool.forEachActive((p) => {
+      if (!p.trace || !ids.has(p.trace.id)) this.pool.release(p);
+      else p.trace = set.traces.find((t) => t.id === p.trace!.id) ?? null;
+    });
+    // Relógios: um por alimentadora (os que já existem continuam — sem "zerar" o ritmo no resize).
+    const [k0, k1] = C.pulse.feederRateJitter;
+    for (const f of set.feeders) if (!this.clocks.has(f.id)) this.clocks.set(f.id, { k: this.rng.range(k0, k1), next: 0 });
+    for (const id of [...this.clocks.keys()]) if (!set.feeders.some((f) => f.id === id)) this.clocks.delete(id);
     this.holds.clear();
     for (const t of set.traces) {
       if (!t.stub) continue;
-      // posição de arco (px) do ponto de onde sai o ramal
       const [ox, oy] = t.stub.vertices[0];
       let best = 0;
       let bestD = Infinity;
@@ -121,7 +133,7 @@ export class PulseSystem {
     }
   }
 
-  /** Quantos pulsos ativos saem de cada lado (limite de 40 % por borda). */
+  /** Quantos pulsos ativos saem de cada lado (limite de 35 % por borda). */
   private sideCount(side: Edge): number {
     let n = 0;
     this.pool.forEachActive((p) => {
@@ -133,19 +145,6 @@ export class PulseSystem {
   /** Dispara um pulso. `initialS` > 0 = já em trânsito (lançamento calculado de trás para frente). */
   launch(trace: CircuitTrace, type: PulseType, now: number, opts: { speedFactor?: number; initialS?: number; boost?: number; force?: boolean } = {}): boolean {
     const d = this.params.device;
-    if (type === "wave") {
-      const w = this.waves.acquire();
-      if (!w) return false;
-      w.type = "wave";
-      w.trace = trace;
-      w.speed = pick(C.pulse.wave.speed, d) * (opts.speedFactor ?? 1);
-      w.launchedAt = now - (opts.initialS ?? 0) / w.speed;
-      w.s = opts.initialS ?? 0;
-      w.length = C.pulse.wave.frontPx;
-      w.trail = 0;
-      w.boost = opts.boost ?? 1;
-      return true;
-    }
     if (!opts.force) {
       const max = this.params.maxConcurrent;
       if (this.sideCount(trace.side) >= Math.max(1, Math.ceil(max * C.pulse.maxEdgeShare))) return false;
@@ -167,17 +166,17 @@ export class PulseSystem {
     p.length = pick(spec.length, d);
     p.trail = type === "long" && this.params.quality === "reduced" ? 0 : pick(spec.trail, d);
     p.s = opts.initialS ?? 0;
-    p.launchedAt = now;
     p.boost = opts.boost ?? 1;
     p.nextHoldIndex = 0;
     this.traceCooldown.set(trace.id, now);
     if (trace.kind === "feeder" && trace.port) this.portArrival.set(trace.port.id, now + (trace.path.length - p.s) / speed);
     if (type === "data") this.lastDataAt = now;
     this.emitted++;
+    this.emittedBySide[trace.side]++;
     return true;
   }
 
-  /** Pode emitir nesta trilha agora (renovação usa para saber se a trilha está "quieta")? */
+  /** A trilha está "quieta" (renovação só troca trilha sem pulso e sem emissão recente)? */
   isTraceBusy(traceId: string, now: number, quietS: number): boolean {
     let busy = false;
     this.pool.forEachActive((p) => {
@@ -187,41 +186,72 @@ export class PulseSystem {
     return busy || now - cd < quietS;
   }
 
-  /** Emissão de Poisson em operação (Seção 3.2). */
+  /** Intervalo até a próxima emissão de uma fonte com taxa `rate` (pulsos/s). */
+  private interval(rate: number): number {
+    const [a, b] = C.pulse.intervalJitter;
+    return (1 / Math.max(rate, 1e-3)) * (a + b * this.rng.next());
+  }
+
+  /** Emissão em operação: cada alimentadora no seu relógio + espaçamento mínimo global (Seção 3.2). */
   emit(now: number) {
-    if (!this.set || this.rateFactor <= 0) return;
-    const rate = this.params.ratePerS * this.rateFactor;
-    if (this.nextEmissionAt === 0) this.nextEmissionAt = now + this.expo(rate);
-    let guard = 0;
-    while (now >= this.nextEmissionAt && guard++ < 4) {
-      this.emitOne(now);
-      this.nextEmissionAt += this.expo(rate);
-    }
-    if (now - this.nextEmissionAt > 2) this.nextEmissionAt = now + this.expo(rate);
-  }
-
-  private expo(rate: number) {
-    return -Math.log(1 - this.rng.next()) / Math.max(rate, 1e-3);
-  }
-
-  private emitOne(now: number) {
-    const set = this.set!;
-    const mix = C.pulse.mix;
+    const set = this.set;
+    if (!set || this.rateFactor <= 0 || !set.feeders.length) return;
+    const total = this.params.ratePerS * this.rateFactor;
     const allowSecondary = this.ambientEnabled && this.params.quality !== "reduced" && set.secondaries.length > 0;
-    let r = this.rng.next();
-    let type: PulseType = "thin";
-    if (r < mix.data && now - this.lastDataAt >= C.pulse.dataMinIntervalS) type = "data";
-    else if ((r -= mix.data) < mix.secondary) type = allowSecondary ? "secondary" : "thin";
-    else if ((r -= mix.secondary) < mix.long) type = this.ambientEnabled ? "long" : "thin";
-    const pool = type === "secondary" ? set.secondaries : set.feeders;
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const trace = this.rng.pick(pool);
-      if (this.launch(trace, type, now)) return;
+    const feederRate = (total * (allowSecondary ? 1 - C.pulse.mix.secondary : 1)) / set.feeders.length;
+    const spacing = C.pulse.minSpacingMs / 1000;
+
+    // relógio que venceu primeiro (no máximo uma emissão por chamada: o espaçamento é > 1 quadro)
+    let due: CircuitTrace | null = null;
+    let dueClock: FeederClock | null = null;
+    for (const f of set.feeders) {
+      const clock = this.clocks.get(f.id);
+      if (!clock) continue;
+      // 1ª vez (ou volta de uma pausa longa): fase sorteada, para as trilhas nunca começarem juntas
+      if (clock.next === 0 || now - clock.next > 2) clock.next = now + this.interval(feederRate * clock.k) * this.rng.next();
+      if (clock.next <= now && (!dueClock || clock.next < dueClock.next)) {
+        due = f;
+        dueClock = clock;
+      }
     }
+    if (allowSecondary) {
+      const secRate = total * C.pulse.mix.secondary;
+      if (this.secondaryNext === 0 || now - this.secondaryNext > 2) this.secondaryNext = now + this.interval(secRate) * this.rng.next();
+    }
+    if (now - this.lastEmitAt < spacing) {
+      // alguém venceu dentro da janela de 90 ms: empurra para logo depois dela (com folga sorteada)
+      if (dueClock) dueClock.next = this.lastEmitAt + spacing + this.rng.range(0, 0.06);
+      return;
+    }
+    if (due && dueClock) {
+      if (this.launch(due, this.pickType(now), now)) {
+        this.lastEmitAt = now;
+        dueClock.next = now + this.interval(feederRate * dueClock.k);
+      } else {
+        // recusado por limite (borda cheia, cooldown, porta): tenta de novo em breve, sem rajada
+        dueClock.next = now + this.rng.range(0.25, 0.75);
+      }
+      return;
+    }
+    if (allowSecondary && this.secondaryNext <= now) {
+      const trace = this.rng.pick(set.secondaries);
+      if (this.launch(trace, "secondary", now)) this.lastEmitAt = now;
+      this.secondaryNext = now + this.interval(total * C.pulse.mix.secondary);
+    }
+  }
+
+  /** Tipo do pulso de alimentadora (mix da Seção 3.1 sem o secundário, que tem relógio próprio). */
+  private pickType(now: number) {
+    const mix = C.pulse.mix;
+    const sum = mix.thin + mix.long + mix.data;
+    const r = this.rng.next() * sum;
+    if (r < mix.data && now - this.lastDataAt >= C.pulse.dataMinIntervalS) return "data" as const;
+    if (r < mix.data + mix.long && this.ambientEnabled) return "long" as const;
+    return "thin" as const;
   }
 
   /** Avança tudo `dt` segundos. */
-  update(dt: number, now: number) {
+  update(dt: number) {
     this.pool.forEachActive((p) => {
       const trace = p.trace;
       if (!trace) {
@@ -256,26 +286,11 @@ export class PulseSystem {
       // Some quando o rastro inteiro passou do fim (secundárias apagam no pad).
       if (p.s - p.length - p.trail > L) this.pool.release(p);
     });
-    const tau = C.pulse.wave.decayTauMs / 1000;
-    this.waves.forEachActive((w) => {
-      const trace = w.trace;
-      if (!trace) {
-        this.waves.release(w);
-        return;
-      }
-      w.s = (now - w.launchedAt) * w.speed;
-      const L = trace.path.length;
-      if (!w.arrived && w.s >= L) {
-        w.arrived = true;
-        if (trace.kind === "feeder") this.onArrival({ trace, type: "wave", boost: w.boost });
-      }
-      if (now - w.launchedAt - L / w.speed > tau * 4) this.waves.release(w);
-    });
   }
 
   clear() {
     this.pool.clear();
-    this.waves.clear();
-    this.nextEmissionAt = 0;
+    for (const c of this.clocks.values()) c.next = 0;
+    this.secondaryNext = 0;
   }
 }

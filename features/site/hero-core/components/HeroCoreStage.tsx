@@ -15,7 +15,14 @@ type EngineModule = typeof import("../engine/HeroCoreEngine");
 let engineModule: EngineModule | null = null;
 let engineModulePromise: Promise<EngineModule> | null = null;
 function loadEngineModule(): Promise<EngineModule> {
-  engineModulePromise ??= import("../engine/HeroCoreEngine").then((m) => (engineModule = m));
+  engineModulePromise ??= import("../engine/HeroCoreEngine").then(
+    (m) => (engineModule = m),
+    (err: unknown) => {
+      // falha de rede não fica "presa" no cache: a próxima montagem tenta de novo
+      engineModulePromise = null;
+      throw err;
+    },
+  );
   return engineModulePromise;
 }
 
@@ -38,16 +45,19 @@ export default function HeroCoreStage({ logo }: { logo?: ReactNode }) {
   const indicatorRef = useRef<HTMLDivElement | null>(null);
   const reducedMotion = useReducedMotion();
 
-  // Altura real do header como `--site-header-h` (o palco = 100svh − header; Seção 1.1).
+  // Altura real do header do site como `--site-header-h` (o palco = 100svh − header; Seção 1.1).
   useLayoutEffect(() => {
-    const header = document.querySelector("header");
+    const header = document.querySelector<HTMLElement>("[data-site-header]");
     if (!header) return;
     const root = document.documentElement;
     const apply = () => root.style.setProperty("--site-header-h", `${Math.round(header.getBoundingClientRect().height)}px`);
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(header);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--site-header-h");
+    };
   }, []);
 
   useLayoutEffect(() => {

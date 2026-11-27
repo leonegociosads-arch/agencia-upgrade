@@ -6,7 +6,10 @@
  *   módulo → continuam do tempo certo, sem repetir a intro. Refresh = módulo novo = intro de novo.
  * - Rolar para fora durante a intro NÃO para o relógio (ao voltar, mostra o estado correspondente).
  * - Aba oculta pausa o relógio da intro (ninguém viu) e suspende o render; a energia não descarrega.
- * - Máquina de estados só anda para frente: dormant → initializing → charging → activated → operational.
+ *   Tempo oculto ANTES da intro começar não conta (senão o relógio ficaria negativo e a intro
+ *   "congelaria" em t = 0 — revisão técnica de 26/11/2026).
+ * - Máquina de estados só anda para frente: dormant → initializing → charging → activated → operational;
+ *   depois do início, a fase é DERIVADA do relógio (mesmo com o palco fora da tela).
  * - Visibilidade (palco na tela / aba visível) é independente da energia.
  */
 
@@ -17,52 +20,21 @@ export type RenderMode = "webgl" | "fallback";
 
 export const PHASE_ORDER: readonly HeroCorePhase[] = ["dormant", "initializing", "charging", "activated", "operational"];
 
-export interface HeroCoreSnapshot {
-  readonly phase: HeroCorePhase;
-  readonly quality: QualityLevel | null;
-  readonly renderMode: RenderMode | null;
-}
-
 const QUALITY_RANK: Record<QualityLevel, number> = { high: 2, balanced: 1, reduced: 0 };
 
 export class HeroCoreStore {
   private introStartMs: number | null = null;
   private hiddenSinceMs: number | null = null;
   private hiddenTotalMs = 0;
-  private snapshot: HeroCoreSnapshot = { phase: "dormant", quality: null, renderMode: null };
-  private readonly listeners = new Set<() => void>();
+  private phaseValue: HeroCorePhase = "dormant";
+  private qualityValue: QualityLevel | null = null;
+  private renderModeValue: RenderMode | null = null;
 
-  /** Transmissões (chegadas de pulso) recebidas desde o carregamento. */
-  transmissions = 0;
   /** Renovações aplicadas por slot (para remount/resize manterem a mesma geometria). */
   readonly renewals = new Map<string, number>();
   /** Palco na tela (IntersectionObserver) — não afeta a energia. */
   stageVisible = false;
-  /** Aba visível. */
-  documentVisible = true;
-  /**
-   * Progresso de rolagem do palco (0 = topo, 1 = saiu da tela). Ponto de extensão PREPARADO para um
-   * ScrollTrigger futuro (Seção "Preparar, não implementar"): hoje nada visual depende dele.
-   */
-  scrollProgress = 0;
-  /** Ciclos de montagem (diagnóstico). */
-  mounts = 0;
   webglFailed = false;
-
-  // ---- React (useSyncExternalStore) ----
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  getSnapshot = (): HeroCoreSnapshot => this.snapshot;
-
-  private patch(next: Partial<HeroCoreSnapshot>) {
-    const merged = { ...this.snapshot, ...next };
-    if (merged.phase === this.snapshot.phase && merged.quality === this.snapshot.quality && merged.renderMode === this.snapshot.renderMode) return;
-    this.snapshot = merged;
-    this.listeners.forEach((l) => l());
-  }
 
   // ---- Relógio ----
   get started(): boolean {
@@ -70,21 +42,26 @@ export class HeroCoreStore {
   }
 
   markInitializing() {
-    if (this.snapshot.phase === "dormant") this.patch({ phase: "initializing" });
+    if (this.phaseValue === "dormant") this.phaseValue = "initializing";
   }
 
   /** t = 0 da intro (idempotente: só a 1ª chamada do documento vale). */
   startIntro(nowMs: number) {
     if (this.introStartMs === null) {
       this.introStartMs = nowMs;
+      this.hiddenTotalMs = 0;
       if (this.hiddenSinceMs !== null) this.hiddenSinceMs = nowMs;
     }
     this.advance(nowMs);
   }
 
-  /** Reduced motion: pula direto para o estado operacional (foto já energizada). */
+  /** Reduced motion / JS atrasado: pula direto para o estado operacional (foto já energizada). */
   startEnergized(nowMs: number) {
-    if (this.introStartMs === null) this.introStartMs = nowMs - HERO_CORE_CONFIG.timeline.end * 1000;
+    if (this.introStartMs === null) {
+      this.introStartMs = nowMs - HERO_CORE_CONFIG.timeline.end * 1000;
+      this.hiddenTotalMs = 0;
+      if (this.hiddenSinceMs !== null) this.hiddenSinceMs = nowMs;
+    }
     this.advance(nowMs);
   }
 
@@ -96,10 +73,13 @@ export class HeroCoreStore {
   }
 
   setDocumentHidden(hidden: boolean, nowMs: number) {
-    this.documentVisible = !hidden;
-    if (hidden && this.hiddenSinceMs === null) this.hiddenSinceMs = nowMs;
-    else if (!hidden && this.hiddenSinceMs !== null) {
-      this.hiddenTotalMs += nowMs - this.hiddenSinceMs;
+    if (hidden) {
+      if (this.hiddenSinceMs === null) this.hiddenSinceMs = nowMs;
+      return;
+    }
+    if (this.hiddenSinceMs !== null) {
+      // só conta o tempo oculto DEPOIS do início da intro
+      if (this.introStartMs !== null) this.hiddenTotalMs += nowMs - Math.max(this.hiddenSinceMs, this.introStartMs);
       this.hiddenSinceMs = null;
     }
   }
@@ -107,39 +87,48 @@ export class HeroCoreStore {
   /** Atualiza a fase a partir do relógio (só para frente). */
   advance(nowMs: number): HeroCorePhase {
     const t = this.introTime(nowMs);
-    if (t === null) return this.snapshot.phase;
+    if (t === null) return this.phaseValue;
     const tl = HERO_CORE_CONFIG.timeline;
-    const target: HeroCorePhase = t >= tl.operationStart ? "operational" : t >= tl.waveLaunch ? "activated" : "charging";
-    if (PHASE_ORDER.indexOf(target) > PHASE_ORDER.indexOf(this.snapshot.phase)) this.patch({ phase: target });
-    return this.snapshot.phase;
+    const target: HeroCorePhase = t >= tl.operationStart ? "operational" : t >= tl.activate ? "activated" : "charging";
+    if (PHASE_ORDER.indexOf(target) > PHASE_ORDER.indexOf(this.phaseValue)) this.phaseValue = target;
+    return this.phaseValue;
   }
 
+  /** Fase atual, derivada do relógio (vale também com o palco fora da tela). */
   get phase(): HeroCorePhase {
-    return this.snapshot.phase;
+    if (this.introStartMs !== null && typeof performance !== "undefined") return this.advance(performance.now());
+    return this.phaseValue;
   }
 
   // ---- Qualidade (só desce; nunca oscila na mesma visita) ----
+  get quality(): QualityLevel | null {
+    return this.qualityValue;
+  }
+
   initQuality(level: QualityLevel) {
-    if (this.snapshot.quality === null) this.patch({ quality: level });
+    if (this.qualityValue === null) this.qualityValue = level;
   }
 
   downgradeQuality(): QualityLevel | null {
-    const q = this.snapshot.quality;
+    const q = this.qualityValue;
     if (q === null || q === "reduced") return q;
-    const next: QualityLevel = QUALITY_RANK[q] === 2 ? "balanced" : "reduced";
-    this.patch({ quality: next });
-    return next;
+    this.qualityValue = QUALITY_RANK[q] === 2 ? "balanced" : "reduced";
+    return this.qualityValue;
   }
 
   /** Aplica um teto (ex.: celular começa em "equilibrado"); nunca sobe. */
   capQuality(level: QualityLevel) {
-    const q = this.snapshot.quality;
-    if (q === null || QUALITY_RANK[level] < QUALITY_RANK[q]) this.patch({ quality: level });
+    const q = this.qualityValue;
+    if (q === null || QUALITY_RANK[level] < QUALITY_RANK[q]) this.qualityValue = level;
+  }
+
+  get renderMode(): RenderMode | null {
+    return this.renderModeValue;
   }
 
   setRenderMode(mode: RenderMode) {
-    if (mode === "fallback") this.webglFailed = this.webglFailed || this.snapshot.renderMode === "webgl";
-    this.patch({ renderMode: mode });
+    if (mode === "fallback") this.webglFailed = this.webglFailed || this.renderModeValue === "webgl";
+    this.renderModeValue = mode;
   }
 
   // ---- Energia ----
@@ -147,20 +136,6 @@ export class HeroCoreStore {
   breath(t: number): number {
     const b = HERO_CORE_CONFIG.operation.breath;
     return b.base + b.a1 * Math.sin((2 * Math.PI * t) / b.p1) + b.a2 * Math.sin((2 * Math.PI * t) / b.p2 + b.phase2);
-  }
-
-  /** Só para testes. */
-  __reset() {
-    this.introStartMs = null;
-    this.hiddenSinceMs = null;
-    this.hiddenTotalMs = 0;
-    this.snapshot = { phase: "dormant", quality: null, renderMode: null };
-    this.transmissions = 0;
-    this.renewals.clear();
-    this.stageVisible = false;
-    this.documentVisible = true;
-    this.mounts = 0;
-    this.webglFailed = false;
   }
 }
 

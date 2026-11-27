@@ -4,7 +4,7 @@
  * Fundo #000 chapado, sem degradê/vinheta. Todas as camadas são decorativas: sem eventos de ponteiro.
  */
 .stage {
-  --hc-header: var(--site-header-h, 68px);
+  --hc-header: var(--site-header-h, 69px);
   --hc-stage-h: clamp(520px, calc(100svh - var(--hc-header)), 1120px);
   /* posição da logo ANTES do JS (SSR) — o motor troca por px exatos (mesma conta da Seção 1.2) */
   --hc-lockup-h: clamp(260px, min(calc(var(--hc-stage-h) * 0.46), calc(100vw * 0.36 / 0.748)), 540px);
@@ -23,7 +23,7 @@
 
 @media (max-width: 899px) {
   .stage {
-    --hc-header: var(--site-header-h, 76px);
+    --hc-header: var(--site-header-h, 77px);
     --hc-lockup-h: clamp(220px, min(calc(var(--hc-stage-h) * 0.42), calc(100vw * 0.62 / 0.748)), 420px);
     --hc-center-y: 0.46;
     --hc-fade: 48px;
@@ -70,18 +70,22 @@
   transition: opacity 320ms ease;
 }
 
-/* Estados por opacidade da camada colorida sobre a escura = mix(escuro, oficial, k). */
+/*
+ * Estados por opacidade da camada colorida sobre a escura. Opacidade = k^2,2 — a MESMA mistura do
+ * shader WebGL (k 0,10 / 0,08 / 0,04 no apagado): o vetor do SSR não fica mais claro que o 3D e não
+ * "pisca" quando o WebGL assume (revisão de arte P1.2).
+ */
 .logoLitWhite,
 .logoBevel {
-  opacity: var(--hc-k-white, 0.1);
+  opacity: var(--hc-k-white, 0.006);
 }
 
 .logoLitGreen {
-  opacity: var(--hc-k-green, 0.08);
+  opacity: var(--hc-k-green, 0.004);
 }
 
 .logoLitName {
-  opacity: var(--hc-k-name, 0.06);
+  opacity: var(--hc-k-name, 0.001);
 }
 
 .logoRim {
@@ -112,7 +116,7 @@
 
 @keyframes hcLitWhite {
   from {
-    opacity: 0.1;
+    opacity: 0.006;
   }
   to {
     opacity: 1;
@@ -121,7 +125,7 @@
 
 @keyframes hcLitGreen {
   from {
-    opacity: 0.08;
+    opacity: 0.004;
   }
   to {
     opacity: 1;
@@ -130,7 +134,7 @@
 
 @keyframes hcLitName {
   from {
-    opacity: 0.06;
+    opacity: 0.001;
   }
   to {
     opacity: 1;
@@ -171,12 +175,20 @@
   display: block;
 }
 
+/*
+ * Contorno 2D do fallback: fora do fluxo até o motor posicioná-lo (nascia 300×150 no canto e era
+ * movido → CLS). Só aparece quando a logo é o vetor (fallback ou WebGL ainda carregando).
+ */
 .overlay {
   inset: auto;
+  left: 0;
+  top: 0;
+  display: none;
 }
 
-.stage[data-mode="webgl"] .overlay {
-  display: none;
+.stage[data-mode="fallback"] .overlay,
+.stage[data-mode="pending"] .overlay {
+  display: block;
 }
 
 /* ---- Indicador de rolagem (Seção 1.7): trilha + pad + terminal em V, um pulso fino desce ---- */

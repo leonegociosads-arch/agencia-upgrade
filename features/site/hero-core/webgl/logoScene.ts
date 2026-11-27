@@ -186,7 +186,8 @@ void main() {
     if (d > traveled + 0.5) continue;
     float tEnd = b.z / b.x;
     float fade = age > tEnd ? max(0.0, 1.0 - (age - tEnd) / uFade) : 1.0;
-    float v = d <= b.y ? 1.0 - 0.35 * (d / b.y) : 0.65 * exp(-((d - b.y) / b.x) / uTau);
+    float fr = clamp(d / max(1e-6, ${C.contour.frontSoftness.toFixed(3)} * b.y), 0.0, 1.0);
+    float v = d <= b.y ? (1.0 - 0.35 * (d / b.y)) * fr * fr * (3.0 - 2.0 * fr) : 0.65 * exp(-((d - b.y) / b.x) / uTau);
     lit = max(lit, v * b.w * fade);
   }
   float dpx = abs(vSide) * uHalfPx;
@@ -307,6 +308,8 @@ export class LogoScene {
     host.appendChild(this.canvas);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, alpha: true, antialias: true, powerPreference: "high-performance", premultipliedAlpha: true });
     this.renderer.setClearColor(0x000000, 0);
+    // Checagem de erro de shader custa ~130 ms (getProgramInfoLog) na 1ª compilação: só em desenvolvimento.
+    this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.canvas.addEventListener("webglcontextlost", this.handleLost, false);
@@ -326,7 +329,6 @@ export class LogoScene {
       hemi: new THREE.HemisphereLight(L.hemi.sky, L.hemi.ground, L.hemi.intensity),
     };
     this.scene.add(this.lights.hemi);
-    this.setupEnvironment();
     this.buildMeshes(layout.device);
     this.scene.add(this.group);
     this.resize(layout, dpr);
@@ -337,8 +339,22 @@ export class LogoScene {
     this.onContextLost?.();
   };
 
+  /**
+   * Etapas pesadas fora do construtor, cada uma numa tarefa (revisão técnica item 2): ambiente PMREM no
+   * ócio e compilação dos shaders com `compileAsync` (KHR_parallel_shader_compile quando existe). O 1º
+   * `render` depois disso não compila nada — sem o quadro longo de ~1,3 s.
+   */
+  async prepare(idle: () => Promise<void>): Promise<void> {
+    await idle();
+    if (this.disposed) return;
+    this.setupEnvironment();
+    await idle();
+    if (this.disposed) return;
+    await this.renderer.compileAsync(this.scene, this.camera);
+  }
+
   private setupEnvironment() {
-    if (this.quality === "reduced") return;
+    if (this.quality === "reduced" || this.envTexture) return;
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     const room = new RoomEnvironment();
     this.envTexture = this.pmrem.fromScene(room, 0.04).texture;
@@ -588,16 +604,12 @@ export class LogoScene {
     this.buildHotspots();
   }
 
-  setQuality(q: QualityLevel, dpr: number) {
+  /**
+   * Rebaixamento em tempo de execução: o ambiente refletido FICA (tirá-lo no meio da visita mudaria a
+   * cor da logo de uma vez). Só montagens novas no nível reduzido nascem sem ele. DPR: `resize`.
+   */
+  setQuality(q: QualityLevel) {
     this.quality = q;
-    if (q === "reduced" && this.scene.environment) {
-      this.scene.environment = null;
-      this.envTexture?.dispose();
-      this.envTexture = null;
-      this.pmrem?.dispose();
-      this.pmrem = null;
-    }
-    if (dpr !== this.dpr) this.resize(this.layout, dpr);
   }
 
   render(f: LogoSceneFrame) {
@@ -697,7 +709,8 @@ export class LogoScene {
     this.pmrem?.dispose();
     this.renderer.renderLists.dispose();
     this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    // forçar perda num contexto já perdido só gera aviso no console
+    if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
     this.canvas.remove();
   }
 }

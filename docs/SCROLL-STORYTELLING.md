@@ -97,6 +97,10 @@ none none"`), não movimentos de acompanhamento (Seção 8: "não usar scrub em 
 `MOBILE_SCROLL_QUERY` em `scrollMotionConfig.ts`, mesmos 640px de `getSceneDistance()` da Fase
 GSAP e Transições — nunca um segundo número solto):
 
+*(26/11/2026: `DESKTOP_SCROLL_QUERY`/`MOBILE_SCROLL_QUERY` e `HERO_GRAPHIC_SCALE` saíram de
+`scrollMotionConfig.ts` — a Hero UPGRADE CORE não anima mais nada na rolagem e nenhum outro arquivo os
+usava.)*
+
 | | Desktop | Mobile |
 | - | ------- | ------ |
 | Hero — deslocamento do conteúdo ao rolar | `DISTANCE.scene` (32px) | `DISTANCE.reveal` (16px) |

@@ -57,7 +57,7 @@ export default function SiteHeader() {
   }, [menuOpen]);
 
   return (
-    <header className={cx(styles.header, scrolled && styles.headerScrolled)}>
+    <header className={cx(styles.header, scrolled && styles.headerScrolled)} data-site-header="">
       {/* "Pular para o conteúdo" (acessibilidade, auditoria de 09/11/2026): invisível até receber foco
           pelo teclado; leva ao `<main id="conteudo">` de cada página pública. */}
       <a href="#conteudo" className={styles.skipLink}>

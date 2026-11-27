@@ -13,6 +13,32 @@
 export type DeviceClass = "desktop" | "tablet" | "mobile" | "landscape";
 export type QualityLevel = "high" | "balanced" | "reduced";
 
+/** Direção de chegada do último segmento de uma alimentadora (rumo à logo). */
+export type Approach = "fromLeft" | "fromRight" | "fromTop" | "fromBottom" | "fromBottomLeft" | "fromBottomRight";
+
+/** Valor por classe de aparelho (as 4 classes da Seção 1.2). */
+export interface PerDevice<T> {
+  readonly desktop: T;
+  readonly tablet: T;
+  readonly mobile: T;
+  readonly landscape: T;
+}
+
+/**
+ * Faixa de portas (P0 da revisão de 26/11/2026, substitui as 15 portas fixas da Seção 2.5): trecho do
+ * contorno REAL (caixa em ref px da logo vetorial) onde o gerador abre portas, uma por linha da
+ * subgrade P/2 cujo raio de aproximação toca a logo dentro da caixa. `cap` = portas por aparelho;
+ * `bus` = maior barramento (linhas vizinhas a P/2). Regiões proibidas (vão do U, corte verde, cunha,
+ * respiro) continuam valendo: um raio que passe por elas é descartado.
+ */
+export interface PortBand {
+  readonly id: string;
+  readonly approach: Approach;
+  readonly box: readonly [number, number, number, number];
+  readonly cap: PerDevice<number>;
+  readonly bus: PerDevice<number>;
+}
+
 interface Pair<T> {
   readonly desktop: T;
   readonly mobile: T;
@@ -24,7 +50,7 @@ export const HERO_CORE_CONFIG = {
 
   stage: {
     /** Fallback de CSS até o JS medir o header de verdade (`--site-header-h`). Seção 1.1. */
-    headerFallbackPx: { desktop: 68, mobile: 76 } as Pair<number>,
+    headerFallbackPx: { desktop: 69, mobile: 77 } as Pair<number>,
     minHeightPx: 520,
     maxHeightPx: 1120,
     shortLandscapeMinHeight: 300,
@@ -32,7 +58,6 @@ export const HERO_CORE_CONFIG = {
     shortViewportMaxH: 560,
     background: "#000000",
     bottomFadePx: { desktop: 64, mobile: 48 } as Pair<number>,
-    textOffsetPx: { desktop: 72, mobile: 40 } as Pair<number>,
   },
 
   /** Seção 1.2 / 1.3 / 1.4. */
@@ -57,7 +82,7 @@ export const HERO_CORE_CONFIG = {
     bottomOffsetPx: { desktop: 28, mobile: 20 } as Pair<number>,
     pulseMs: 900,
     restMs: 1900,
-    showAtS: 3.6,
+    showAtS: 4.2,
     fadeInMs: 400,
     hideAfterScrollPx: 24,
     showBelowScrollPx: 8,
@@ -71,17 +96,18 @@ export const HERO_CORE_CONFIG = {
   },
   trace: {
     bendRadius: 0.25, // × P
-    maxBends: { desktop: 3, mobile: 2 } as Pair<number>,
+    /** DESVIO (P0, pedido do dono): 3/2 → 6/4 dobras — roteamento de placa real, com desvios. */
+    maxBends: { desktop: 6, mobile: 4 } as Pair<number>,
     minSegment: 2, // × P
-    minSegmentAfterBend: 1.5, // × P
-    minLeadIn: 3, // × P antes da 1ª dobra
+    minSegmentAfterBend: 1.0, // × P
+    minLeadIn: 2, // × P antes da 1ª dobra
     widthFeederPx: { desktop: 1.25, mobile: 1.0 } as Pair<number>,
     widthSecondaryPx: { desktop: 1.0, mobile: 0.75 } as Pair<number>,
     widthLitPx: { desktop: 1.5, mobile: 1.25 } as Pair<number>,
     colorBase: "#07351F",
     colorLit: "#0C5C33",
     alphaFeederDormant: 0.55,
-    alphaFeederActive: 1.0,
+    alphaFeederActive: 0.75,
     alphaSecondary: 0.6,
     alphaStub: 0.45,
     litTailLength: 3, // × P
@@ -94,28 +120,78 @@ export const HERO_CORE_CONFIG = {
 
   /** Seção 2.4–2.10. */
   layout: {
-    stubRatio: { desktop: 0.3, mobile: 0.25 } as Pair<number>,
+    stubRatio: { desktop: 0.2, mobile: 0.2 } as Pair<number>,
     /** DESVIO (mais restritivo): a direção de arte permite até 2 cruzamentos no desktop; o gerador usa 0. */
     maxCrossings: 0,
-    lastBendExtra: { min: 0, max: 3 }, // × P além do halo
+    lastBendExtra: { min: 0, max: 6 }, // × P além do halo (varia por trilha: sem "moldura invisível")
     secondaryEndBeyondHalo: { min: 1, max: 8 }, // × P
     busSpacing: 0.5, // × P
-    busMinRun: 6, // × P
     clearance: 1, // × P entre trilhas que não são do mesmo barramento
-    /** Zonas de silêncio (elipses normalizadas no palco: cx, cy, rx, ry). Seção 2.9. */
+    /**
+     * Zonas de silêncio (elipses normalizadas no palco: cx, cy, rx, ry). Seção 2.9 — P0: 3 no desktop /
+     * 2 no celular, raio ~30 % menor. Nelas não há dobra nem pad, e passar por dentro custa caro.
+     */
     silenceZones: {
       desktop: [
-        [0.5, 0.08, 0.05, 0.08],
-        [0.09, 0.55, 0.09, 0.07],
-        [0.92, 0.48, 0.08, 0.12],
-        [0.29, 0.87, 0.06, 0.1],
-        [0.72, 0.88, 0.07, 0.09],
+        [0.09, 0.55, 0.063, 0.05],
+        [0.92, 0.48, 0.056, 0.085],
+        [0.29, 0.87, 0.042, 0.07],
       ],
       mobile: [
-        [0.88, 0.26, 0.1, 0.07],
-        [0.1, 0.79, 0.09, 0.06],
+        [0.88, 0.26, 0.07, 0.05],
+        [0.1, 0.79, 0.063, 0.042],
       ],
     } as Pair<ReadonlyArray<readonly [number, number, number, number]>>,
+    /**
+     * Faixas de porta (P0). Total ≈ 2× as 15/9 portas fixas de antes. Caixas medidas no contorno real
+     * (raios de 1º contato): perna branca x ≈ 400 (y 345–725), topo inclinado branco (x 408–548),
+     * curva inferior esquerda (45°), chanfro verde (x 712–885), borda direita verde (sem o corte,
+     * y 355–412), curva inferior direita (45°), base das letras (y ≈ 990) e pontas do nome.
+     */
+    portBands: [
+      { id: "Lw", approach: "fromLeft", box: [395, 345, 426, 730], cap: { desktop: 10, tablet: 5, mobile: 3, landscape: 5 }, bus: { desktop: 3, tablet: 2, mobile: 2, landscape: 3 } },
+      { id: "Lt", approach: "fromTop", box: [408, 330, 548, 410], cap: { desktop: 3, tablet: 2, mobile: 3, landscape: 1 }, bus: { desktop: 3, tablet: 2, mobile: 3, landscape: 1 } },
+      { id: "Lc", approach: "fromBottomLeft", box: [398, 670, 470, 790], cap: { desktop: 2, tablet: 1, mobile: 1, landscape: 1 }, bus: { desktop: 2, tablet: 1, mobile: 1, landscape: 1 } },
+      { id: "Gt", approach: "fromTop", box: [712, 174, 886, 292], cap: { desktop: 6, tablet: 3, mobile: 5, landscape: 2 }, bus: { desktop: 3, tablet: 2, mobile: 2, landscape: 2 } },
+      { id: "Gr", approach: "fromRight", box: [884, 176, 900, 352], cap: { desktop: 5, tablet: 3, mobile: 1, landscape: 3 }, bus: { desktop: 3, tablet: 2, mobile: 2, landscape: 3 } },
+      { id: "Gl", approach: "fromRight", box: [878, 416, 900, 700], cap: { desktop: 8, tablet: 4, mobile: 2, landscape: 4 }, bus: { desktop: 3, tablet: 2, mobile: 2, landscape: 2 } },
+      { id: "Gc", approach: "fromBottomRight", box: [836, 640, 900, 790], cap: { desktop: 2, tablet: 1, mobile: 1, landscape: 1 }, bus: { desktop: 2, tablet: 1, mobile: 1, landscape: 1 } },
+      { id: "Nb", approach: "fromBottom", box: [322, 980, 932, 993], cap: { desktop: 8, tablet: 5, mobile: 7, landscape: 2 }, bus: { desktop: 1, tablet: 1, mobile: 1, landscape: 1 } },
+      { id: "Nl", approach: "fromLeft", box: [316, 912, 330, 988], cap: { desktop: 1, tablet: 1, mobile: 0, landscape: 1 }, bus: { desktop: 1, tablet: 1, mobile: 1, landscape: 1 } },
+      { id: "Nr", approach: "fromRight", box: [918, 912, 936, 988], cap: { desktop: 1, tablet: 1, mobile: 0, landscape: 1 }, bus: { desktop: 1, tablet: 1, mobile: 1, landscape: 1 } },
+    ] as readonly PortBand[],
+    /** Meta de alimentadoras por aparelho (≥ 2× as 15/11/9/8 de antes — pedido do dono). */
+    feederTarget: { desktop: 30, tablet: 22, mobile: 18, landscape: 16 } as PerDevice<number>,
+    /** Secundárias (pontas soltas na periferia): poucas — a densidade vem das alimentadoras. */
+    secondaries: { desktop: 6, tablet: 4, mobile: 2, landscape: 2 } as PerDevice<number>,
+  },
+
+  /**
+   * Roteador octilinear (P0.2): A* na subgrade P/2 com custo — comprimento + dobra de 90° (3 × P) +
+   * dobra de 45° (1,5 × P) + ruído suave (desvios orgânicos) + "componentes" invisíveis (ilhas que as
+   * trilhas contornam, como numa placa). Trilhas do mesmo barramento se atraem (correm juntas a P/2).
+   */
+  router: {
+    bend90: 3, // × P
+    bend45: 1.5, // × P
+    noise: 0.45, // amplitude do ruído de custo (0 = só geometria)
+    noiseScale: 5, // × P (tamanho das "manchas" de custo)
+    silenceCost: 2.5, // multiplicador ao atravessar zona de silêncio
+    busAttract: 0.72, // multiplicador de custo correndo a P/2 de uma linha do mesmo barramento
+    sameBusMinGap: 0.65, // × P/2 (linhas do barramento em diagonal ficam a 0,71 × P/2)
+    /** Desvio intermediário: probabilidade de a trilha passar por um ponto fora da linha reta. */
+    waypointChance: { desktop: 0.35, tablet: 0.3, mobile: 0.2, landscape: 0.25 } as PerDevice<number>,
+    waypointOffset: [1.5, 4], // × P, perpendicular à linha início→porta
+    keepouts: { desktop: 5, tablet: 3, mobile: 1, landscape: 2 } as PerDevice<number>,
+    keepoutSize: [2, 4.5], // × P
+    /** Corredor reservado à frente de cada porta (× P além do halo): ninguém atravessa a chegada alheia. */
+    corridor: 3.5,
+    /** Faixa em volta do halo (× P) onde andar custa `moatCost`× — trilhas chegam radiais. */
+    moatWidth: 6,
+    moatCost: 2.0,
+    /** Custo (× P) de atravessar a linha porta→início de uma porta ainda não roteada. */
+    unroutedLineCost: 12,
+    maxExpansions: 8000,
   },
 
   /** Seção 3. */
@@ -123,9 +199,15 @@ export const HERO_CORE_CONFIG = {
     colors: { head: "#BEFFDB", core: "#00F574", body: "#00D85A", peak: "#FFFFFF" },
     mix: { thin: 0.55, secondary: 0.25, long: 0.15, data: 0.05 },
     dataMinIntervalS: 6,
-    trailCooldownS: 1.6,
+    /** P0.3: cada alimentadora tem o seu relógio; nenhuma trilha repete antes de 3 s. */
+    trailCooldownS: 3.0,
     portCooldownMs: 700,
-    maxEdgeShare: 0.4,
+    maxEdgeShare: 0.35,
+    /** Espaçamento mínimo entre DUAS emissões quaisquer (nada sai "em lote"). */
+    minSpacingMs: 90,
+    /** Taxa de cada alimentadora = média × (0,7–1,3); intervalo = média × (0,4 + 1,2 × sorteio). */
+    feederRateJitter: [0.7, 1.3],
+    intervalJitter: [0.4, 1.2],
     bodyWidthPx: { desktop: 1.5, mobile: 1.25 } as Pair<number>,
     approachShrink: 0.7,
     approachShrinkDistance: 2, // × P
@@ -164,39 +246,35 @@ export const HERO_CORE_CONFIG = {
       trail: { desktop: 40, mobile: 28 } as Pair<number>,
       alpha: 0.35,
     },
-    wave: {
-      speed: { desktop: 900, mobile: 640 } as Pair<number>,
-      frontPx: 6,
-      headAlpha: 0.9,
-      decayTauMs: 1400,
-    },
-    /** Pulsos simultâneos / taxa média por janela (Seção 3.2). */
+    /** Pulsos simultâneos / taxa média (pulsos/s) — P0.3: proporcionais ao dobro de alimentadoras. */
     limits: {
-      xl: { max: 16, rate: 2.0 },
-      desktop: { max: 14, rate: 1.8 },
-      notebook: { max: 11, rate: 1.5 },
-      tablet: { max: 9, rate: 1.2 },
-      mobile: { max: 7, rate: 0.9 },
-      mobileSmall: { max: 6, rate: 0.8 },
-      reduced: { max: 5, rate: 0.6 },
+      xl: { max: 26, rate: 3.6 },
+      desktop: { max: 24, rate: 3.4 },
+      notebook: { max: 20, rate: 2.8 },
+      tablet: { max: 14, rate: 2.0 },
+      mobile: { max: 11, rate: 1.6 },
+      mobileSmall: { max: 10, rate: 1.4 },
+      reduced: { max: 8, rate: 1.2 },
     },
   },
 
   /** Seção 4. Unidade = altura do símbolo. */
   logo: {
     extrudeDepth: 0.08,
-    nameExtrudeDepth: 0.035,
+    /** P2.1: nome mais fino (paredes altas + cinza davam cara de "WordArt"). */
+    nameExtrudeDepth: 0.018,
     /** Cunha petróleo: sem bisel (cantos agudos de 12°/20° gerariam espinhos) e levemente recuada. */
     wedgeDepth: 0.07,
     wedgeRecess: 0.004,
     bevelThickness: 0.012,
     bevelSize: 0.01,
-    nameBevelThickness: 0.004,
+    nameBevelThickness: 0.003,
     nameBevelSize: 0.003,
     bevelSegments: { desktop: 3, mobile: 2 } as Pair<number>,
     nameBevelSegments: { desktop: 2, mobile: 1 } as Pair<number>,
-    rotationXDeg: 4,
-    rotationYDeg: -6,
+    /** P1.1/P2.1: pose mais frontal (4°/−6° expunha a parede da peça verde junto ao corte e o nome). */
+    rotationXDeg: 2.5,
+    rotationYDeg: -3,
     /** Altura do canvas WebGL em múltiplos da altura do conjunto (margem para glow e paredes). */
     canvasScale: { w: 1.55, h: 1.3 },
   },
@@ -220,10 +298,12 @@ export const HERO_CORE_CONFIG = {
      */
     green: { metalness: 0.15, roughness: 0.46, clearcoat: 0.1, clearcoatRoughness: 0.4, emissive: 0.35, envScale: 0.3, albedoScale: 0.6, albedoScaleUpper: 0.6, albedoScaleLower: 0.42 },
     petrol: { color: "#003C48", metalness: 0.2, roughness: 0.5, envScale: 0.25, albedoScale: 0.55 },
-    whiteWall: { color: "#5E666D", metalness: 0.5, roughness: 0.4 },
-    greenWall: { color: "#0A5A2A", metalness: 0.2, roughness: 0.45, emissive: "#00D85A", emissiveIntensity: 0.08 },
+    /** P2.2: parede da perna branca mais escura (o claro lia como contorno de adesivo). */
+    whiteWall: { color: "#3A4046", metalness: 0.5, roughness: 0.4 },
+    /** P1.1: paredes verdes quase pretas e sem emissão (some a faixa clara na quina do corte). */
+    greenWall: { color: "#05301A", metalness: 0.2, roughness: 0.5, emissive: "#00D85A", emissiveIntensity: 0 },
     name: { metalness: 0.3, roughness: 0.35, clearcoat: 0.2, emissive: 0.08, top: "#F8F8F8", bottom: "#E8E8EE" },
-    nameWall: { color: "#4A5056", metalness: 0.4, roughness: 0.4 },
+    nameWall: { color: "#1C2024", metalness: 0.4, roughness: 0.45 },
     /** Cor "apagada" com que a face frontal se mistura: `mix(dark, oficial, k)` (Seção 4.7). */
     darkColor: "#0B0F14",
     /** Faceta vertical sutil das peças verdes (LOGO-VECTOR.md): à esquerda, +G. */
@@ -231,9 +311,10 @@ export const HERO_CORE_CONFIG = {
   },
   /** Seção 4.7: valores por estado (apagado → alimentação → energizado). */
   states: {
-    dormant: { exposure: 0.55, key: 0.6, rimGreen: 0.9, rimCool: 0.5, fill: 0.05, hemi: 0.08, env: 0.05, kWhite: 0.1, kGreen: 0.08, kName: 0.06, emissiveGreen: 0, emissiveWhite: 0, contourBase: 0, bloom: 0 },
-    feeding: { exposure: 0.8, key: 1.2, rimGreen: 1.2, rimCool: 0.7, fill: 0.2, hemi: 0.15, env: 0.2, kWhite: 0.55, kGreen: 0.5, kName: 0.25, emissiveGreen: 0.12, emissiveWhite: 0.02, contourBase: 0.1, bloom: 0.35 },
-    energized: { exposure: 1.0, key: 2.2, rimGreen: 1.4, rimCool: 0.8, fill: 0.35, hemi: 0.25, env: 0.35, kWhite: 1, kGreen: 1, kName: 1, emissiveGreen: 0.25, emissiveWhite: 0.06, contourBase: 0.18, bloom: 0.45 },
+    dormant: { exposure: 0.55, key: 0.6, rimGreen: 0.9, rimCool: 0.5, fill: 0.05, hemi: 0.08, env: 0.05, kWhite: 0.1, kGreen: 0.08, kName: 0.04, emissiveGreen: 0, emissiveWhite: 0, contourBase: 0, bloom: 0 },
+    /** P2.4: k branco 0,55 → 0,35 e mais luz/ambiente — sem o estágio "plástico cinza". */
+    feeding: { exposure: 0.8, key: 1.5, rimGreen: 1.2, rimCool: 0.7, fill: 0.2, hemi: 0.15, env: 0.3, kWhite: 0.35, kGreen: 0.5, kName: 0.25, emissiveGreen: 0.12, emissiveWhite: 0.02, contourBase: 0.08, bloom: 0.35 },
+    energized: { exposure: 1.0, key: 2.2, rimGreen: 1.4, rimCool: 0.8, fill: 0.35, hemi: 0.25, env: 0.35, kWhite: 1, kGreen: 1, kName: 1, emissiveGreen: 0.25, emissiveWhite: 0.06, contourBase: 0.12, bloom: 0.45 },
   },
   /**
    * DESVIO documentado: sem pós-processamento de bloom (EffectComposer). O "bloom seletivo" vira
@@ -250,14 +331,24 @@ export const HERO_CORE_CONFIG = {
     pulseFraction: 0.12,
     pulseMinPx: { desktop: 40, mobile: 30 } as Pair<number>,
     pulseMaxPx: { desktop: 110, mobile: 80 } as Pair<number>,
-    peakHdr: { desktop: 2.2, mobile: 1.6 } as Pair<number>,
-    peakHdrReduced: 1.4,
+    /** P2.3: pico mais contido e frente/cauda suaves no perfil (sem bloco de "neon"). */
+    peakHdr: { desktop: 1.8, mobile: 1.5 } as Pair<number>,
+    peakHdrReduced: 1.3,
     decayTauMs: 380,
+    /** Fração do corpo em que a frente sobe suave (0 = borda dura). */
+    frontSoftness: 0.35,
     travelFraction: 0.45,
     fadeOutMs: 250,
-    base: 0.18,
-    maxLitFraction: { operation: 0.22, peak: 0.6 },
-    maxRegionsTraveling: 2,
+    base: 0.12,
+    /** P0.4: corpos acesos ≤ 30 % em operação (com reação local a cada chegada) e ≤ 40 % no pico. */
+    maxLitFraction: { operation: 0.3, peak: 0.4 },
+    maxRegionsTraveling: 3,
+    /**
+     * P0.4: toda chegada gera um lampejo LOCAL curto em volta da porta; a luz viajando longe pelo
+     * contorno só sai de tempos em tempos (4–7 s), sorteada.
+     */
+    local: { lengthPx: [18, 28], travelFraction: 0.12, decayTauMs: 300, peakScale: 0.8 },
+    travelEveryS: [4, 7],
     cutJumpDelayMs: 120,
     colors: {
       green: { head: "#BEFFDB", tail: "#00F574", end: "#00D85A" },
@@ -266,8 +357,9 @@ export const HERO_CORE_CONFIG = {
     nameSweep: { widthLetters: 0.6, durationMs: 650, letterDelayMs: 60 },
   },
   arrival: {
-    hotCorePx: { desktop: 6, mobile: 5 } as Pair<number>,
-    hotGlowPx: { desktop: 22, mobile: 16 } as Pair<number>,
+    hotCorePx: { desktop: 5, mobile: 4 } as Pair<number>,
+    /** P0.4/P2.5: ponto quente menor (22 → 14 px) — não vira "estrelinha". */
+    hotGlowPx: { desktop: 14, mobile: 11 } as Pair<number>,
     hotPeak: 1.0,
     hotAttackMs: 60,
     hotDecayMs: 650,
@@ -275,9 +367,10 @@ export const HERO_CORE_CONFIG = {
     regionAttackMs: 120,
     regionDecayMs: 900,
     bumpCap: 0.15,
-    regionMinIntervalMs: 500,
+    regionMinIntervalMs: 250,
   },
-  portIdle: { intensity: 0.3, breathe: 0.08, periodMinS: 3.1, periodMaxS: 4.7 },
+  /** P0.4/P2.5: portas em repouso quase apagadas; só respiram as que receberam pulso há < 2 s. */
+  portIdle: { intensity: 0.1, breathe: 0.04, periodMinS: 3.1, periodMaxS: 4.7, recentS: 2 },
 
   /** Seção 6 (marcos em segundos a partir de t = 0). */
   timeline: {
@@ -285,18 +378,25 @@ export const HERO_CORE_CONFIG = {
     traceTips: [0.3, 0.5],
     feederDraw: { start: 0.4, speed: { desktop: 1100, mobile: 800 } as Pair<number>, minS: 0.45, maxS: 1.0, staggerS: 0.035 },
     secondaryDraw: [0.7, 1.9],
+    /** 1ª transmissão: três pulsos isolados, de lados diferentes. */
     firstPulses: {
       arrivals: [1.55, 1.8, 2.05],
       speedFactor: 1.4,
-      ports: {
-        desktop: ["L-edge52", "R-edge364", "R-apex"],
-        mobile: ["L-edge34", "R-edge364", "R-apex"],
-      } as Pair<readonly string[]>,
+      sides: ["left", "right", "top"] as readonly ("left" | "right" | "top" | "bottom")[],
     },
     reflections: [1.5, 2.5],
     ambientStart: 2.0,
-    waveLaunch: 2.4,
-    waveArrivals: { left: 2.7, top: 2.76, right: 2.82, bottom: 2.88 },
+    /** Marco da fase "activated" (rótulo `activate`). */
+    activate: 2.4,
+    /**
+     * P0.3: a onda simultânea virou CHEGADAS ESCALONADAS — pulsos finos de todos os lados chegando em
+     * horários sorteados dentro da janela, ≥ 50 ms entre chegadas.
+     */
+    activationArrivals: {
+      window: [2.55, 3.25] as readonly [number, number],
+      count: { desktop: [14, 16], mobile: [10, 12] } as Pair<readonly [number, number]>,
+      minGapMs: 50,
+    },
     exposureRamp: [2.6, 3.4],
     whiteK: [2.7, 3.3],
     greenK: [2.76, 3.4],
@@ -308,15 +408,13 @@ export const HERO_CORE_CONFIG = {
     operationStart: 3.4,
     emissionRamp: [3.4, 5.4],
     emissionRampFrom: 0.4,
-    indicator: 3.6,
+    indicator: 4.2,
     /** Fim da intro: daqui para frente é operação pura. */
     end: 5.4,
   },
   /** Seção 6.1. */
   operation: {
     breath: { base: 0.96, a1: 0.025, p1: 7.3, a2: 0.015, p2: 11.9, phase2: 1.3 },
-    waveEveryS: [9, 15],
-    dataBurstEveryS: [20, 35],
     nameSweepMinS: 20,
     nameSweepChance: 0.3,
     renewEveryS: [18, 30],
@@ -333,6 +431,10 @@ export const HERO_CORE_CONFIG = {
       mobile: { high: 1.75, balanced: 1.5, reduced: 1.0 },
     },
     downgradeFrameMs: 22,
+    /** Intervalo estável perto de 33,3 ms = tela a 30 Hz / economia de energia: não é lentidão. */
+    vsyncLockedMs: 33.33,
+    vsyncToleranceMs: 2,
+    vsyncJitterMs: 2.5,
     windowMs: 2000,
     windowsToDowngrade: 3,
     reducedTraceFraction: 0.7,
@@ -356,29 +458,23 @@ export function pick<T>(pair: Pair<T>, device: DeviceClass): T {
   return device === "desktop" ? pair.desktop : pair.mobile;
 }
 
-/** Famílias por borda (Seção 2.7): esquerda, direita, topo, base, cantos. */
-export interface FamilyCounts {
-  readonly left: number;
-  readonly right: number;
-  readonly top: number;
-  readonly bottom: number;
-  readonly corners: number;
+/** Valor de uma tabela por aparelho. */
+export function perDevice<T>(table: PerDevice<T>, device: DeviceClass): T {
+  return table[device];
 }
 
-export function resolveFamilyCounts(device: DeviceClass, width: number): FamilyCounts {
-  switch (device) {
-    case "desktop":
-      if (width >= 1680) return { left: 8, right: 8, top: 5, bottom: 5, corners: 4 };
-      if (width >= 1400) return { left: 7, right: 7, top: 4, bottom: 4, corners: 4 };
-      return { left: 6, right: 6, top: 3, bottom: 3, corners: 4 };
-    case "tablet":
-      return { left: 3, right: 3, top: 5, bottom: 4, corners: 2 };
-    case "landscape":
-      return { left: 4, right: 4, top: 1, bottom: 1, corners: 0 };
-    default:
-      if (width >= 390) return { left: 2, right: 2, top: 5, bottom: 4, corners: 0 };
-      return { left: 2, right: 2, top: 4, bottom: 3, corners: 0 };
+/**
+ * Portas por faixa no aparelho (P0: "portas disponíveis por lado" substitui a contagem por família).
+ * Telas desktop maiores ganham +1 na lateral branca e na lateral verde inferior.
+ */
+export function resolvePortCaps(device: DeviceClass, width: number): Map<string, { cap: number; bus: number }> {
+  const out = new Map<string, { cap: number; bus: number }>();
+  for (const band of HERO_CORE_CONFIG.layout.portBands) {
+    let cap = band.cap[device];
+    if (device === "desktop" && width >= 1680 && (band.id === "Lw" || band.id === "Gl")) cap += 1;
+    out.set(band.id, { cap, bus: band.bus[device] });
   }
+  return out;
 }
 
 export function resolvePulseLimits(device: DeviceClass, width: number, quality: QualityLevel) {

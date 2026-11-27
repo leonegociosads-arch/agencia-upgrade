@@ -9,27 +9,33 @@ describe("heroCoreStore — máquina de estados e persistência em memória", ()
   });
 
   it("anda só para frente: dormant → initializing → charging → activated → operational", () => {
-    expect(store.phase).toBe("dormant");
+    expect(store.advance(0)).toBe("dormant");
     store.markInitializing();
-    expect(store.phase).toBe("initializing");
+    expect(store.advance(0)).toBe("initializing");
     store.startIntro(1000);
-    expect(store.phase).toBe("charging");
-    store.advance(1000 + 2500);
-    expect(store.phase).toBe("activated");
-    store.advance(1000 + 3500);
-    expect(store.phase).toBe("operational");
+    expect(store.advance(1000)).toBe("charging");
+    expect(store.advance(1000 + 2500)).toBe("activated");
+    expect(store.advance(1000 + 3500)).toBe("operational");
     // Relógio "voltando" (ex.: outra instância consultando com now antigo) não regride a fase.
-    store.advance(1000 + 100);
-    expect(store.phase).toBe("operational");
+    expect(store.advance(1000 + 100)).toBe("operational");
     store.markInitializing();
+    expect(store.advance(1000 + 100)).toBe("operational");
+  });
+
+  it("a fase é derivada do relógio — vale com o palco fora da tela (sem quadro rodando)", () => {
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(10_000);
+    store.startIntro(10_000);
+    now.mockReturnValue(10_000 + 6000);
     expect(store.phase).toBe("operational");
+    now.mockRestore();
   });
 
   it("a intro começa uma única vez por documento (remount chama startIntro de novo e nada muda)", () => {
     store.startIntro(500);
     store.startIntro(9000); // remount depois de 8,5 s
     expect(store.introTime(9000)).toBeCloseTo(8.5, 5);
-    expect(store.phase).toBe("operational");
+    expect(store.advance(9000)).toBe("operational");
   });
 
   it("rolar para fora não para o relógio; aba oculta pausa", () => {
@@ -42,33 +48,42 @@ describe("heroCoreStore — máquina de estados e persistência em memória", ()
     expect(store.introTime(10_500)).toBeCloseTo(2.0, 5);
   });
 
-  it("reduced motion entra direto energizado (operacional) e um remount continua energizado", () => {
-    store.startEnergized(100);
-    expect(store.phase).toBe("operational");
-    store.startIntro(200);
-    expect(store.phase).toBe("operational");
+  it("aba oculta ANTES da intro começar não congela a intro (revisão técnica, item 1)", () => {
+    // recarregou rolado para baixo (palco fora da tela) → trocou de aba por 20 s → voltou e subiu
+    store.setDocumentHidden(true, 1000);
+    store.setDocumentHidden(false, 21_000);
+    store.startIntro(30_000);
+    expect(store.introTime(30_000)).toBe(0);
+    expect(store.introTime(31_000)).toBeCloseTo(1, 5);
+    expect(store.advance(32_600)).toBe("activated");
+  });
+
+  it("aba oculta no momento em que a intro começa: só conta o tempo oculto depois do início", () => {
+    store.setDocumentHidden(true, 1000);
+    store.startIntro(5000);
+    store.setDocumentHidden(false, 8000);
+    expect(store.introTime(9000)).toBeCloseTo(1, 5);
+  });
+
+  it("reduced motion entra direto energizado (operacional) — sem tempo oculto anterior atrapalhar", () => {
+    store.setDocumentHidden(true, 0);
+    store.setDocumentHidden(false, 50_000);
+    store.startEnergized(60_000);
+    expect(store.advance(60_000)).toBe("operational");
+    expect(store.introTime(60_000)).toBeGreaterThanOrEqual(5.4);
+    store.startIntro(61_000);
+    expect(store.advance(61_000)).toBe("operational");
   });
 
   it("qualidade só desce, nunca oscila", () => {
     store.initQuality("high");
     store.initQuality("reduced"); // init é idempotente
-    expect(store.getSnapshot().quality).toBe("high");
+    expect(store.quality).toBe("high");
     expect(store.downgradeQuality()).toBe("balanced");
     store.capQuality("high"); // teto maior não sobe
-    expect(store.getSnapshot().quality).toBe("balanced");
+    expect(store.quality).toBe("balanced");
     expect(store.downgradeQuality()).toBe("reduced");
     expect(store.downgradeQuality()).toBe("reduced");
-  });
-
-  it("notifica assinantes só quando o snapshot muda (React não re-renderiza por quadro)", () => {
-    const fn = vi.fn();
-    store.subscribe(fn);
-    store.startIntro(0);
-    const calls = fn.mock.calls.length;
-    for (let t = 10; t < 2000; t += 16) store.advance(t);
-    expect(fn.mock.calls.length).toBe(calls);
-    store.advance(2500);
-    expect(fn.mock.calls.length).toBe(calls + 1);
   });
 
   it("respiração da energia fica entre 0,92 e 1,0 e nunca descarrega", () => {

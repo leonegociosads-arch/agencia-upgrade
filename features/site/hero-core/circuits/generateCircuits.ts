@@ -1,33 +1,50 @@
 /**
- * Gerador procedural dos circuitos (Seção 2 da direção de arte) — FONTE ÚNICA da geometria: o SVG
- * desenha as trilhas, o Canvas 2D anda sobre as mesmas amostras e as portas são as da logo projetada.
+ * Gerador procedural dos circuitos — FONTE ÚNICA da geometria: o SVG desenha as trilhas, o Canvas 2D
+ * anda sobre as mesmas amostras e as portas são as da logo projetada.
  *
- * Estratégia "propõe e valida": cada trilha é proposta a partir de um molde da gramática (entrada
- * perpendicular à borda, jogs de 45°, dobra final fora do halo, último segmento reto até a porta) com
- * parâmetros sorteados por semente, e só entra se passar em TODAS as regras (ângulos, mínimo de
- * segmento, dobras, halo, zonas de exclusão, zonas de silêncio, folga, zero cruzamentos). Sem
- * `Math.random`: mesma semente + mesmo palco = mesmos circuitos (remount e resize não "sorteiam" de novo).
+ * Revisão de 26/11/2026 (P0, pedido do dono: o dobro de trilhas, roteamento de placa de verdade):
+ * 1. Portas procedurais por faixa do contorno real (`ports.ts`), agrupadas em barramentos.
+ * 2. Cada alimentadora é ROTEADA (A* octilinear, `router.ts`) de um ponto da borda até o raio da sua
+ *    porta: entrada perpendicular à borda (≥ 2 × P), dobras de 45°/90° com custo, desvios por um ponto
+ *    intermediário sorteado, ruído suave de custo e "componentes" invisíveis — em vez de moldes
+ *    retos. Linhas do mesmo barramento se atraem e correm juntas a P/2; a última dobra de cada linha
+ *    cai numa distância sorteada além do halo (sem "moldura invisível").
+ * 3. Secundárias terminam em "vias" (pads) reservadas ANTES das alimentadoras — as alimentadoras
+ *    desviam delas, como numa placa.
+ * Regras que não mudam: só 0°/45°/90°; zero cruzamentos; nada no vão do U, no corte verde, na cunha
+ * nem no respiro; só o último segmento de alimentadora entra no halo; dobras e pads fora das zonas de
+ * silêncio, do indicador e das faixas de borda. Sem `Math.random`: mesma semente + mesmo palco =
+ * mesmos circuitos (remount e resize não "sorteiam" de novo).
  */
 
-import { HERO_CORE_CONFIG, pick } from "../config/heroCoreConfig";
-import {
-  getLogoGeometry,
-  resolvePortForApproach,
-  type Approach,
-  type PortId,
-  type ResolvedPort,
-} from "../brand/logoGeometry";
-import { UPGRADE_LOGO_FRAME } from "../brand/upgradeLogoPaths";
-import { pointInPolygon, type Pt } from "../brand/svgPath";
+import { HERO_CORE_CONFIG, perDevice, pick } from "../config/heroCoreConfig";
+import type { ResolvedPort } from "../brand/logoGeometry";
 import { inBox, inEllipse, type Box, type StageLayout } from "../layout/stageLayout";
 import { createRng, type Rng } from "./prng";
 import { buildTracePath, type TracePath, type Vec } from "./tracePath";
+import { getStageObstacles, offsetPolyline, segmentDistance, selfCrosses, type StageObstacles } from "./geometry";
+import { planPorts, type PortPlan } from "./ports";
+import {
+  DIRS,
+  RouterWork,
+  nodeAt,
+  nodeX,
+  nodeY,
+  nodesToVertices,
+  passable,
+  prepare,
+  route,
+  type RouteGoal,
+  type RouteRequest,
+  type RouteSeg,
+  type RouterGrid,
+} from "./router";
+
+export { getStageObstacles, polylinesCross, segmentDistance, segmentsIntersect, type StageObstacles } from "./geometry";
 
 const C = HERO_CORE_CONFIG;
 
 export type Edge = "left" | "right" | "top" | "bottom";
-export type Family = Edge | "corner";
-export type Corner = "TL" | "TR" | "BL" | "BR";
 
 export interface CircuitStub {
   readonly vertices: Vec[];
@@ -40,8 +57,7 @@ export interface CircuitTrace {
   /** Identificador estável do "lugar" da trilha (renovação gera outra trilha no mesmo slot). */
   readonly slot: string;
   readonly kind: "feeder" | "secondary";
-  readonly family: Family;
-  /** Lado de chegada (portas) ou de origem (secundárias): agrupa ondas e o limite de 40 % por borda. */
+  /** Borda de onde a trilha nasce (limite de pulsos por borda, sorteio por lado). */
   readonly side: Edge;
   readonly vertices: Vec[];
   readonly path: TracePath;
@@ -71,110 +87,115 @@ export interface GenerateOptions {
   readonly renewals?: ReadonlyMap<string, number>;
 }
 
-interface FeederSpec {
-  port: PortId;
-  family: Family;
-  approach: Approach;
-  corner?: Corner;
-  bus?: string;
+/** Sobreposição da ponta sob a borda da logo (encaixe — a borda/bisel cobre a ponta). */
+const TIP_OVERLAP = 1.5;
+
+// ---------------------------------------------------------------------------------------------
+// Grade do roteador (estática por palco + semente)
+// ---------------------------------------------------------------------------------------------
+
+interface GridBundle {
+  readonly grid: RouterGrid;
+  readonly work: RouterWork;
+  readonly keepouts: Box[];
 }
 
-/** Atribuição das alimentadoras por classe (Seção 2.7). */
-function feederSpecs(layout: StageLayout): FeederSpec[] {
-  switch (layout.device) {
-    case "desktop":
-      return [
-        { port: "L-top", family: "left", approach: "fromLeft" },
-        { port: "L-edge34", family: "left", approach: "fromLeft", bus: "L" },
-        { port: "L-edge52", family: "left", approach: "fromLeft", bus: "L" },
-        { port: "L-curve", family: "left", approach: "fromLeft", bus: "L" },
-        { port: "R-edge156", family: "right", approach: "fromRight", bus: "R" },
-        { port: "R-edge364", family: "right", approach: "fromRight", bus: "R" },
-        { port: "R-edge548", family: "right", approach: "fromRight", bus: "R" },
-        { port: "R-curve", family: "right", approach: "fromRight" },
-        { port: "L-slope", family: "top", approach: "fromTop" },
-        { port: "R-slope", family: "top", approach: "fromTop" },
-        { port: "N-bot1", family: "bottom", approach: "fromBottom" },
-        { port: "N-bot2", family: "bottom", approach: "fromBottom" },
-        { port: "R-apex", family: "corner", approach: "fromRight", corner: "TR" },
-        { port: "N-left", family: "corner", approach: "fromLeft", corner: "BL" },
-        { port: "N-right", family: "corner", approach: "fromRight", corner: "BR" },
-      ];
-    case "landscape":
-      return [
-        { port: "L-top", family: "left", approach: "fromLeft" },
-        { port: "L-edge34", family: "left", approach: "fromLeft", bus: "L" },
-        { port: "L-edge52", family: "left", approach: "fromLeft", bus: "L" },
-        { port: "L-curve", family: "left", approach: "fromLeft", bus: "L" },
-        { port: "R-apex", family: "right", approach: "fromRight" },
-        { port: "R-edge156", family: "right", approach: "fromRight", bus: "R" },
-        { port: "R-edge364", family: "right", approach: "fromRight", bus: "R" },
-        { port: "R-curve", family: "right", approach: "fromRight" },
-      ];
-    default: {
-      const base: FeederSpec[] = [
-        { port: "L-slope", family: "top", approach: "fromTop" },
-        { port: "R-slope", family: "top", approach: "fromTop" },
-        { port: "R-apex", family: "top", approach: "fromTop" },
-        { port: "L-edge34", family: "left", approach: "fromLeft" },
-        { port: "L-curve", family: "left", approach: "fromLeft" },
-        { port: "R-edge364", family: "right", approach: "fromRight" },
-        { port: "R-curve", family: "right", approach: "fromRight" },
-        { port: "N-bot1", family: "bottom", approach: "fromBottom" },
-        { port: "N-bot2", family: "bottom", approach: "fromBottom" },
-      ];
-      if (layout.device === "tablet") {
-        base.push({ port: "N-left", family: "corner", approach: "fromLeft", corner: "BL" });
-        base.push({ port: "N-right", family: "corner", approach: "fromRight", corner: "BR" });
-      }
-      return base;
+const gridMemo = new WeakMap<StageLayout, Map<string, GridBundle>>();
+
+function getGrid(layout: StageLayout, seed: string): GridBundle {
+  let bySeed = gridMemo.get(layout);
+  if (!bySeed) {
+    bySeed = new Map();
+    gridMemo.set(layout, bySeed);
+  }
+  const cached = bySeed.get(seed);
+  if (cached) return cached;
+  const bundle = buildGrid(layout, seed);
+  bySeed.set(seed, bundle);
+  return bundle;
+}
+
+function buildGrid(layout: StageLayout, seed: string): GridBundle {
+  const sub = layout.sub;
+  const P = layout.pitch;
+  const W = layout.width;
+  const H = layout.height;
+  const ni = Math.floor(W / sub) + 1;
+  const nj = Math.floor(H / sub) + 1;
+  const rng = createRng(`${seed}|grid|${layout.device}`);
+  const halo = layout.haloBox;
+
+  // "Componentes" invisíveis: ilhas retangulares longe do halo que as trilhas contornam.
+  const keepouts: Box[] = [];
+  const want = perDevice(C.router.keepouts, layout.device);
+  const [kMin, kMax] = C.router.keepoutSize;
+  for (let attempt = 0; attempt < 80 && keepouts.length < want; attempt++) {
+    const w = rng.range(kMin, kMax) * P;
+    const h = rng.range(kMin, kMax) * P;
+    const cx = rng.range(P + w / 2, W - P - w / 2);
+    const cy = rng.range(layout.headerBand + 2 * P + h / 2, H - layout.bottomBand - P - h / 2);
+    const box: Box = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
+    if (boxesNear(box, halo, 3 * P) || boxesNear(box, layout.indicatorBox, 2 * P)) continue;
+    if (keepouts.some((k) => boxesNear(k, box, 3 * P))) continue;
+    keepouts.push(box);
+  }
+
+  // Ruído de valor suave (manchas de custo de ~5 × P): desvios orgânicos.
+  const cell = C.router.noiseScale * P;
+  const li = Math.ceil(W / cell) + 2;
+  const lj = Math.ceil(H / cell) + 2;
+  const lattice = new Float32Array(li * lj);
+  for (let k = 0; k < lattice.length; k++) lattice[k] = rng.next();
+  const noiseAt = (x: number, y: number) => {
+    const fx = x / cell;
+    const fy = y / cell;
+    const i0 = Math.floor(fx);
+    const j0 = Math.floor(fy);
+    const tx = smooth(fx - i0);
+    const ty = smooth(fy - j0);
+    const v = (i: number, j: number) => lattice[Math.min(lj - 1, j) * li + Math.min(li - 1, i)];
+    return (v(i0, j0) * (1 - tx) + v(i0 + 1, j0) * tx) * (1 - ty) + (v(i0, j0 + 1) * (1 - tx) + v(i0 + 1, j0 + 1) * tx) * ty;
+  };
+
+  const moatW = C.router.moatWidth * P;
+  const n = ni * nj;
+  const free = new Uint8Array(n);
+  const bend = new Uint8Array(n);
+  const weight = new Float32Array(n);
+  for (let j = 0; j < nj; j++) {
+    const y = j * sub;
+    for (let i = 0; i < ni; i++) {
+      const x = i * sub;
+      const k = j * ni + i;
+      const blocked = inBox(x, y, halo) || inBox(x, y, layout.indicatorBox, 4) || keepouts.some((b) => inBox(x, y, b));
+      free[k] = blocked ? 0 : 1;
+      const silent = layout.silence.some((e) => inEllipse(x, y, e));
+      bend[k] = !blocked && !silent && y >= layout.headerBand && y <= H - layout.bottomBand ? 1 : 0;
+      // "Fosso" em volta do halo: andar rente ao halo custa mais — as trilhas chegam RADIAIS e não
+      // fecham o caminho das portas vizinhas.
+      const dHalo = Math.max(halo.x0 - x, x - halo.x1, halo.y0 - y, y - halo.y1);
+      const moat = dHalo > 0 && dHalo < moatW ? C.router.moatCost - 1 : 0;
+      weight[k] = 1 + C.router.noise * noiseAt(x, y) + (silent ? C.router.silenceCost - 1 : 0) + moat;
     }
   }
+  const grid: RouterGrid = { sub, ni, nj, free, bend, weight };
+  return { grid, work: new RouterWork(grid), keepouts };
+}
+
+function smooth(t: number) {
+  return t * t * (3 - 2 * t);
+}
+
+function boxesNear(a: Box, b: Box, gap: number): boolean {
+  return a.x0 < b.x1 + gap && a.x1 > b.x0 - gap && a.y0 < b.y1 + gap && a.y1 > b.y0 - gap;
 }
 
 // ---------------------------------------------------------------------------------------------
-// Contexto de validação
+// Validador final (rede de segurança das regras da Seção 2)
 // ---------------------------------------------------------------------------------------------
 
-interface Seg {
-  ax: number;
-  ay: number;
-  bx: number;
-  by: number;
-  owner: string;
-  bus?: string;
-}
-
-export interface StageObstacles {
-  /** Polígonos da logo projetados no palco. */
-  readonly logo: Pt[][];
-  /** Vão do U, corte verde e respiro símbolo→nome (polígonos no palco). */
-  readonly forbidden: Pt[][];
-}
-
-const obstacleMemo = new WeakMap<StageLayout, StageObstacles>();
-
-export function getStageObstacles(layout: StageLayout): StageObstacles {
-  const cached = obstacleMemo.get(layout);
-  if (cached) return cached;
-  const geo = getLogoGeometry();
-  const logo = geo.regions.map((r) => r.outer.map(([x, y]) => layout.project(x, y)));
-  const b = UPGRADE_LOGO_FRAME.logoBounds;
-  const s = UPGRADE_LOGO_FRAME.symbolBounds;
-  const n = UPGRADE_LOGO_FRAME.nameBounds;
-  const uv = (u: number, v: number) => layout.project(b.minX + u * b.width, b.minY + v * b.height);
-  const ref = (x: number, y: number) => layout.project(x, y);
-  const forbidden: Pt[][] = [
-    // Vão interno do U (u 0,39–0,62 · v 0–0,62).
-    [uv(0.39, 0), uv(0.62, 0), uv(0.62, 0.62), uv(0.39, 0.62)],
-    // Corte diagonal verde (entre as duas peças).
-    [ref(704, 476), ref(893, 355), ref(897, 412), ref(704, 534)],
-    // Respiro símbolo → nome.
-    [ref(b.minX, s.maxY + 2), ref(b.maxX, s.maxY + 2), ref(b.maxX, n.minY - 2), ref(b.minX, n.minY - 2)],
-  ];
-  const result = { logo, forbidden };
-  obstacleMemo.set(layout, result);
-  return result;
+interface Seg extends RouteSeg {
+  readonly owner: string;
 }
 
 class Validator {
@@ -184,10 +205,6 @@ class Validator {
     readonly obstacles: StageObstacles,
     readonly maxBends: number,
   ) {}
-
-  private P() {
-    return this.layout.pitch;
-  }
 
   /** Vértice de dobra ou pad: proibido em zonas de silêncio, faixas de borda, indicador, halo. */
   bendPointOk(x: number, y: number): boolean {
@@ -200,13 +217,11 @@ class Validator {
     return true;
   }
 
-  check(vertices: Vec[], opts: { owner: string; bus?: string; feeder: boolean; ignoreOwner?: string }): boolean {
+  check(vertices: Vec[], opts: { owner: string; bus: string; feeder: boolean }): boolean {
     const L = this.layout;
-    const P = this.P();
+    const P = L.pitch;
     const n = vertices.length;
-    if (n < 2) return false;
-    if (n - 2 > this.maxBends) return false;
-    // Ângulos, comprimentos
+    if (n < 2 || n - 2 > this.maxBends) return false;
     for (let i = 1; i < n; i++) {
       const dx = vertices[i][0] - vertices[i - 1][0];
       const dy = vertices[i][1] - vertices[i - 1][1];
@@ -214,23 +229,15 @@ class Validator {
       if (len < 1e-3) return false;
       const ax = Math.abs(dx);
       const ay = Math.abs(dy);
-      const okAngle = ax < 1e-3 || ay < 1e-3 || Math.abs(ax - ay) < 1e-3;
-      if (!okAngle) return false;
-      const isFirst = i === 1;
-      const isLast = i === n - 1;
+      if (!(ax < 1e-3 || ay < 1e-3 || Math.abs(ax - ay) < 1e-3)) return false;
       if (n > 2) {
-        if (isFirst && len < C.trace.minLeadIn * P - 1e-6) return false;
-        if (!isFirst && !isLast && len < C.trace.minSegmentAfterBend * P - 1e-6) return false;
-        if (isLast && len < C.trace.minSegmentAfterBend * P - 1e-6) return false;
+        if (i === 1 && len < C.trace.minLeadIn * P - 1e-6) return false;
+        if (i > 1 && len < C.trace.minSegmentAfterBend * P - 1e-6) return false;
       } else if (len < C.trace.minSegment * P) return false;
     }
-    // Dobras
     for (let i = 1; i < n - 1; i++) if (!this.bendPointOk(vertices[i][0], vertices[i][1])) return false;
-    // Pontos de partida: dentro do palco
     const [sx, sy] = vertices[0];
     if (sx < -0.5 || sx > L.width + 0.5 || sy < -0.5 || sy > L.height + 0.5) return false;
-
-    // Segmentos vs halo, logo, zonas proibidas, indicador
     for (let i = 1; i < n; i++) {
       const a = vertices[i - 1];
       const b = vertices[i];
@@ -241,31 +248,30 @@ class Validator {
         const t = k / steps;
         const x = a[0] + (b[0] - a[0]) * t;
         const y = a[1] + (b[1] - a[1]) * t;
-        const distToEnd = len * (1 - t);
         if (inBox(x, y, L.indicatorBox, 4)) return false;
         if (!finalFeederSeg) {
           if (inBox(x, y, L.haloBox)) return false;
-        } else if (distToEnd > 3) {
-          if (this.obstacles.logo.some((poly) => pointInPolygon(x, y, poly))) return false;
-          if (this.obstacles.forbidden.some((poly) => pointInPolygon(x, y, poly))) return false;
+        } else if (len * (1 - t) > 3) {
+          if (this.obstacles.inLogo(x, y) || this.obstacles.inForbidden(x, y)) return false;
         }
       }
     }
-    // Folga e cruzamentos
+    if (selfCrosses(vertices)) return false;
+    // Folgas: 1 × P de outro barramento (0,92 × P no meio de um passo diagonal da grade); mesmo
+    // barramento ≥ 0,65 × P/2 — e nada cruza.
     for (let i = 1; i < n; i++) {
       const a = vertices[i - 1];
       const b = vertices[i];
       for (const s of this.segs) {
-        if (s.owner === opts.owner || s.owner === opts.ignoreOwner) continue;
-        const sameBus = !!opts.bus && s.bus === opts.bus;
-        const need = sameBus ? L.sub * 0.9 : C.layout.clearance * P;
+        if (s.owner === opts.owner) continue;
+        const need = s.bus === opts.bus ? C.router.sameBusMinGap * L.sub * 0.98 : C.layout.clearance * P * 0.92;
         if (segmentDistance(a[0], a[1], b[0], b[1], s.ax, s.ay, s.bx, s.by) < need - 1e-6) return false;
       }
     }
     return true;
   }
 
-  add(vertices: Vec[], owner: string, bus?: string) {
+  add(vertices: readonly Vec[], owner: string, bus: string) {
     for (let i = 1; i < vertices.length; i++) {
       this.segs.push({ ax: vertices[i - 1][0], ay: vertices[i - 1][1], bx: vertices[i][0], by: vertices[i][1], owner, bus });
     }
@@ -277,242 +283,538 @@ class Validator {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Moldes de rota (coordenadas locais: m = eixo da aproximação, p = perpendicular)
+// Bordas, inícios e raios das portas
 // ---------------------------------------------------------------------------------------------
 
-interface Axis {
-  horizontal: boolean;
-  /** +1 se a trilha anda no sentido crescente do eixo principal rumo à logo. */
-  dir: 1 | -1;
-  edge: number;
+interface Start {
+  readonly edge: Edge;
+  /** Ponto na borda do palco. */
+  readonly point: Vec;
+  /** Nó da grade no fim da entrada perpendicular. */
+  readonly node: number;
+  /** Direção da entrada (para dentro do palco). */
+  readonly dir: number;
 }
 
-function axisFor(approach: Approach, layout: StageLayout): Axis {
-  switch (approach) {
+const EDGE_DIR: Record<Edge, number> = { left: 0, right: 4, top: 2, bottom: 6 };
+
+function leadInLength(layout: StageLayout, edge: Edge): number {
+  const P = layout.pitch;
+  const band = edge === "top" ? layout.headerBand : edge === "bottom" ? layout.bottomBand : 0;
+  return Math.max(C.trace.minLeadIn * P, band + layout.sub);
+}
+
+/** Início na borda `edge` com coordenada ao longo da borda `along` (px; ajustada à grade). */
+function makeStart(layout: StageLayout, grid: RouterGrid, edge: Edge, along: number): Start | null {
+  const sub = layout.sub;
+  const lead = leadInLength(layout, edge);
+  const vertical = edge === "left" || edge === "right";
+  const lo = vertical ? layout.headerBand + sub : sub;
+  const hi = vertical ? layout.height - layout.bottomBand - sub : layout.width - sub;
+  const k = Math.round(Math.min(hi, Math.max(lo, along)) / sub);
+  if (k * sub < lo - 1e-6 || k * sub > hi + 1e-6) return null;
+  let i: number;
+  let j: number;
+  let point: Vec;
+  if (edge === "left") {
+    i = Math.ceil(lead / sub);
+    j = k;
+    point = [0, j * sub];
+  } else if (edge === "right") {
+    i = Math.floor((layout.width - lead) / sub);
+    j = k;
+    point = [layout.width, j * sub];
+  } else if (edge === "top") {
+    i = k;
+    j = Math.ceil(lead / sub);
+    point = [i * sub, 0];
+  } else {
+    i = k;
+    j = Math.floor((layout.height - lead) / sub);
+    point = [i * sub, layout.height];
+  }
+  const node = nodeAt(grid, i, j);
+  if (node < 0) return null;
+  return { edge, point, node, dir: EDGE_DIR[edge] };
+}
+
+/** Nós da entrada perpendicular (da borda até o nó de início) — precisam estar livres. */
+function leadInNodes(grid: RouterGrid, s: Start): number[] {
+  const out: number[] = [];
+  const [dx, dy] = DIRS[s.dir];
+  let i = s.node % grid.ni;
+  let j = Math.floor(s.node / grid.ni);
+  for (;;) {
+    const n = nodeAt(grid, i, j);
+    if (n < 0) break;
+    out.push(n);
+    i -= dx;
+    j -= dy;
+  }
+  return out;
+}
+
+/** Nós da grade no raio da porta, de fora do halo para longe da logo. */
+function rayNodes(layout: StageLayout, grid: RouterGrid, p: PortPlan, maxBeyond: number): number[] {
+  const sub = layout.sub;
+  const m = Math.round(p.line / sub);
+  const [ex, ey] = p.haloExit;
+  let i: number;
+  let j: number;
+  switch (p.approach) {
     case "fromLeft":
-      return { horizontal: true, dir: 1, edge: 0 };
     case "fromRight":
-      return { horizontal: true, dir: -1, edge: layout.width };
+      i = Math.round(ex / sub);
+      j = m;
+      break;
     case "fromTop":
-      return { horizontal: false, dir: 1, edge: 0 };
+    case "fromBottom":
+      i = m;
+      j = Math.round(ey / sub);
+      break;
+    case "fromBottomLeft":
+      i = Math.round(ex / sub);
+      j = m - i;
+      break;
     default:
-      return { horizontal: false, dir: -1, edge: layout.height };
+      i = Math.round(ex / sub);
+      j = i - m;
+  }
+  const [ux, uy] = DIRS[(p.dir + 4) % 8];
+  // volta até ficar dentro do halo, depois anda para fora
+  for (let g = 0; g < 4 && !inBox(i * sub, j * sub, layout.haloBox); g++) {
+    i -= ux;
+    j -= uy;
+  }
+  const out: number[] = [];
+  for (let g = 0; g < 200; g++) {
+    const x = i * sub;
+    const y = j * sub;
+    const n = nodeAt(grid, i, j);
+    if (n < 0) break;
+    if (!inBox(x, y, layout.haloBox)) {
+      if (Math.hypot(x - ex, y - ey) > maxBeyond) break;
+      out.push(n);
+    }
+    i += ux;
+    j += uy;
+  }
+  return out;
+}
+
+function gauss(rng: Rng): number {
+  // soma de 3 uniformes: aproximação suave e determinística
+  return (rng.next() + rng.next() + rng.next() - 1.5) / 0.5;
+}
+
+/** Bordas possíveis para uma porta (a do lado de chegada é a principal). */
+function edgeChoices(p: PortPlan, layout: StageLayout): Array<{ edge: Edge; weight: number }> {
+  const mobile = layout.device === "mobile" || layout.device === "tablet";
+  const upper = p.stage[1] < layout.centerY;
+  const leftHalf = p.stage[0] < layout.centerX;
+  switch (p.approach) {
+    case "fromLeft":
+      return [
+        { edge: "left", weight: mobile ? 0.45 : 0.8 },
+        { edge: upper ? "top" : "bottom", weight: mobile ? 0.55 : 0.2 },
+      ];
+    case "fromRight":
+      return [
+        { edge: "right", weight: mobile ? 0.45 : 0.8 },
+        { edge: upper ? "top" : "bottom", weight: mobile ? 0.55 : 0.2 },
+      ];
+    case "fromTop":
+      return [
+        { edge: "top", weight: 0.8 },
+        { edge: leftHalf ? "left" : "right", weight: 0.2 },
+      ];
+    case "fromBottom":
+      return [
+        { edge: "bottom", weight: 0.8 },
+        { edge: leftHalf ? "left" : "right", weight: 0.2 },
+      ];
+    case "fromBottomLeft":
+      return [
+        { edge: "left", weight: 0.5 },
+        { edge: "bottom", weight: 0.5 },
+      ];
+    default:
+      return [
+        { edge: "right", weight: 0.5 },
+        { edge: "bottom", weight: 0.5 },
+      ];
   }
 }
 
-const toXY = (ax: Axis, m: number, p: number): Vec => (ax.horizontal ? [m, p] : [p, m]);
-
-function snap(v: number, step: number, mode: "floor" | "ceil" | "round" = "round"): number {
-  return Math[mode](v / step) * step;
-}
-
-/** Limite do halo na entrada da aproximação (coordenada do eixo principal). */
-function haloEdge(ax: Axis, halo: Box): number {
-  if (ax.horizontal) return ax.dir === 1 ? halo.x0 : halo.x1;
-  return ax.dir === 1 ? halo.y0 : halo.y1;
-}
-
-/** Sobreposição da ponta sob a borda da logo (encaixe — a borda/bisel cobre a ponta). */
-const TIP_OVERLAP = 1.5;
-
-function feederVertices(
-  ax: Axis,
-  portM: number,
-  portP: number,
-  startP: number,
-  lastBendM: number,
-  variant: "jog" | "step",
-  stepAt: number,
-  layout: StageLayout,
-): Vec[] {
-  const end = toXY(ax, portM + ax.dir * TIP_OVERLAP, portP);
-  const delta = portP - startP;
-  if (Math.abs(delta) < 1e-6) return [toXY(ax, ax.edge, portP), end];
-  const jogStartM = lastBendM - ax.dir * Math.abs(delta);
-  if (variant === "jog") {
-    return [toXY(ax, ax.edge, startP), toXY(ax, jogStartM, startP), toXY(ax, lastBendM, portP), end];
+/** Coordenada ao longo da borda para o início de uma porta (espalha as trilhas, converge na logo). */
+function alongFor(p: PortPlan, edge: Edge, layout: StageLayout, rng: Rng): number {
+  const W = layout.width;
+  const H = layout.height;
+  const halo = layout.haloBox;
+  const P = layout.pitch;
+  const desktop = layout.device === "desktop";
+  const vertical = edge === "left" || edge === "right";
+  const sideApproach = p.approach === "fromLeft" || p.approach === "fromRight";
+  if (vertical) {
+    if (sideApproach) {
+      // mesma borda da chegada: no celular, quase alinhada (pouco espaço lateral)
+      const sigma = desktop ? 0.24 * H : layout.device === "landscape" ? 0.18 * H : 0.6 * P;
+      return p.stage[1] + gauss(rng) * sigma;
+    }
+    // chegada por cima/baixo/diagonal vinda da lateral
+    if (p.approach === "fromTop") return rng.range(layout.headerBand + P, Math.max(layout.headerBand + 2 * P, halo.y0 - 2 * P));
+    if (p.approach === "fromBottom") return rng.range(Math.min(H - layout.bottomBand - 2 * P, halo.y1 + 2 * P), H - layout.bottomBand - P);
+    return p.stage[1] + Math.abs(gauss(rng)) * 0.2 * H;
   }
-  // "step": entra reto, sobe/desce em 90°, segue em 45° até a última dobra (3 dobras, só desktop).
-  const sign = Math.sign(delta);
-  const stepLen = Math.abs(delta) * stepAt;
-  const midP = startP + sign * stepLen;
-  const diag = Math.abs(portP - midP);
-  const turnM = lastBendM - ax.dir * diag;
-  void layout;
-  return [toXY(ax, ax.edge, startP), toXY(ax, turnM, startP), toXY(ax, turnM, midP), toXY(ax, lastBendM, portP), end];
+  if (sideApproach) {
+    // descendo/subindo pela margem lateral até a altura da porta
+    return p.approach === "fromLeft" ? rng.range(P * 0.5, Math.max(P, halo.x0 - P)) : rng.range(Math.min(W - P, halo.x1 + P), W - P * 0.5);
+  }
+  if (p.approach === "fromBottomLeft") return p.stage[0] - Math.abs(gauss(rng)) * 0.18 * W;
+  if (p.approach === "fromBottomRight") return p.stage[0] + Math.abs(gauss(rng)) * 0.18 * W;
+  return p.stage[0] + gauss(rng) * (desktop ? 0.17 : 0.22) * W;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Roteamento de uma trilha
+// ---------------------------------------------------------------------------------------------
+
+interface RouteCtx {
+  readonly layout: StageLayout;
+  readonly grid: RouterGrid;
+  readonly work: RouterWork;
+  readonly validator: Validator;
+  readonly segs: RouteSeg[];
+  /** dono (barramento) de cada nó reservado (raios de porta, vias). */
+  readonly reserved: Map<number, string>;
+  /** linhas das portas ainda não roteadas (custo extra para as outras). */
+  readonly penalty: Map<number, string>;
+  readonly maxBends: number;
+  readonly rng: Rng;
+}
+
+function baseRequest(ctx: RouteCtx, bus: string, owner: string, segs: readonly RouteSeg[]): Omit<RouteRequest, "start" | "startDir" | "startRun" | "goals"> {
+  const P = ctx.layout.pitch;
+  return {
+    bus,
+    segs,
+    reserved: ctx.reserved,
+    owner,
+    penalty: ctx.penalty,
+    penaltyCost: C.router.unroutedLineCost * P,
+    pitch: P,
+    bend45: C.router.bend45 * P,
+    bend90: C.router.bend90 * P,
+    busAttract: C.router.busAttract,
+    sameBusMinGap: C.router.sameBusMinGap,
+    maxExpansions: C.router.maxExpansions,
+  };
+}
+
+/** Roteia uma alimentadora a partir de `start`; devolve os vértices (borda → porta) ou null. */
+function routeFeeder(ctx: RouteCtx, p: PortPlan, start0: Start, useWaypoint: boolean, allowShift = true): Vec[] | null {
+  const { layout, grid, work } = ctx;
+  const P = layout.pitch;
+  const base = baseRequest(ctx, p.bus, p.id, ctx.segs);
+  prepare(work, base);
+  // Objetivos: nós do raio da porta além do halo (a última dobra cai numa distância sorteada)
+  const pref = ctx.rng.range(C.layout.lastBendExtra.min, C.layout.lastBendExtra.max) * P;
+  const goals = new Map<number, RouteGoal>();
+  for (const n of rayNodes(layout, grid, p, (C.layout.lastBendExtra.max + 2) * P)) {
+    if (!passable(work, n)) break;
+    const d = Math.hypot(nodeX(grid, n) - p.haloExit[0], nodeY(grid, n) - p.haloExit[1]);
+    goals.set(n, { dir: p.dir, extra: Math.abs(d - pref) * 0.5 });
+  }
+  if (!goals.size) return null;
+  // Só tenta inícios que ALCANÇAM o raio (preenchimento a partir dele) e com a entrada livre; se o
+  // pedido não serve, desliza pela borda (até ±10 × P/2).
+  const reach = work.floodFrom(goals.keys());
+  const startOk = (s: Start) => reach[s.node] === 1 && leadInNodes(grid, s).every((n) => passable(work, n));
+  let start: Start | null = startOk(start0) ? start0 : null;
+  if (!start && allowShift) {
+    const vertical = start0.edge === "left" || start0.edge === "right";
+    const along0 = vertical ? start0.point[1] : start0.point[0];
+    for (let k = 1; k <= 10 && !start; k++)
+      for (const sgn of [1, -1]) {
+        const s2 = makeStart(layout, grid, start0.edge, along0 + sgn * k * layout.sub);
+        if (s2 && startOk(s2)) {
+          start = s2;
+          break;
+        }
+      }
+  }
+  if (!start && allowShift) {
+    // último recurso: o ponto ALCANÇÁVEL da borda mais perto do pedido (qualquer borda)
+    let best: Start | null = null;
+    let bestD = Infinity;
+    const P2 = layout.pitch;
+    for (const edge of ["left", "right", "top", "bottom"] as Edge[]) {
+      const vertical = edge === "left" || edge === "right";
+      const span = vertical ? layout.height : layout.width;
+      for (let a = 0; a <= span; a += layout.sub) {
+        const s2 = makeStart(layout, grid, edge, a);
+        if (!s2) continue;
+        const d = Math.hypot(s2.point[0] - start0.point[0], s2.point[1] - start0.point[1]) + (edge === start0.edge ? 0 : 2 * P2);
+        if (d >= bestD || !startOk(s2)) continue;
+        best = s2;
+        bestD = d;
+      }
+    }
+    start = best;
+  }
+  if (!start) return null;
+
+  let legNodes: number[] = [];
+  let curStart = start.node;
+  let curDir = start.dir;
+  let curRun = 2;
+  const legSegs: RouteSeg[] = [];
+  if (useWaypoint) {
+    const wp = pickWaypoint(ctx, start, p);
+    if (wp >= 0) {
+      const leg = route(work, { ...base, start: curStart, startDir: curDir, startRun: curRun, goals: new Map([[wp, { dir: -1, extra: 0 }]]) });
+      if (leg) {
+        legNodes = leg.nodes;
+        curStart = wp;
+        curDir = leg.endDir;
+        curRun = leg.endRun;
+        // a 1ª perna vira obstáculo da 2ª (menos o último trecho, de onde a 2ª continua)
+        const v = nodesToVertices(grid, leg.nodes, start.dir).vertices;
+        const pts: Vec[] = [[nodeX(grid, start.node), nodeY(grid, start.node)], ...v, [nodeX(grid, wp), nodeY(grid, wp)]];
+        for (let k = 1; k < pts.length - 1; k++) legSegs.push({ ax: pts[k - 1][0], ay: pts[k - 1][1], bx: pts[k][0], by: pts[k][1], bus: p.bus });
+      }
+    }
+  }
+  const req2: RouteRequest = { ...base, segs: legSegs.length ? [...ctx.segs, ...legSegs] : ctx.segs, start: curStart, startDir: curDir, startRun: curRun, goals };
+  if (legSegs.length) prepare(work, req2);
+  const leg2 = route(work, req2);
+  if (!leg2) {
+    if (!legNodes.length) return null;
+    // sem desvio: tenta direto
+    return routeFeeder(ctx, p, start, false, false);
+  }
+  const nodes = legNodes.length ? [...legNodes, ...leg2.nodes.slice(1)] : leg2.nodes;
+  const { vertices: inner, lastDir } = nodesToVertices(grid, nodes, start.dir);
+  const goalNode = nodes[nodes.length - 1];
+  const verts: Vec[] = [start.point];
+  for (const v of inner) verts.push(v);
+  if (lastDir !== p.dir) verts.push([nodeX(grid, goalNode), nodeY(grid, goalNode)]);
+  verts.push([p.stage[0] + p.unit[0] * TIP_OVERLAP, p.stage[1] + p.unit[1] * TIP_OVERLAP]);
+  // primeiro vértice (borda) colinear com o nó de início: remove dobra "fantasma"
+  return dedupe(verts);
+}
+
+function pickWaypoint(ctx: RouteCtx, start: Start, p: PortPlan): number {
+  const { layout, grid, work, rng } = ctx;
+  const P = layout.pitch;
+  const sx = nodeX(grid, start.node);
+  const sy = nodeY(grid, start.node);
+  const [gx, gy] = p.haloExit;
+  const len = Math.hypot(gx - sx, gy - sy);
+  if (len < 8 * P) return -1;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const t = rng.range(0.3, 0.65);
+    const nx = -(gy - sy) / len;
+    const ny = (gx - sx) / len;
+    const off = rng.range(C.router.waypointOffset[0], C.router.waypointOffset[1]) * P * (rng.chance(0.5) ? 1 : -1);
+    const x = sx + (gx - sx) * t + nx * off;
+    const y = sy + (gy - sy) * t + ny * off;
+    const n = nodeAt(grid, Math.round(x / grid.sub), Math.round(y / grid.sub));
+    if (n < 0 || !grid.bend[n] || !passable(work, n) || !work.reach[n]) continue;
+    return n;
+  }
+  return -1;
+}
+
+function dedupe(v: Vec[]): Vec[] {
+  const out: Vec[] = [];
+  for (const p of v) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last[0] - p[0]) < 1e-6 && Math.abs(last[1] - p[1]) < 1e-6) continue;
+    out.push(p);
+  }
+  // remove vértices colineares (mesma direção antes e depois)
+  for (let i = out.length - 2; i >= 1; i--) {
+    const a = out[i - 1];
+    const b = out[i];
+    const c = out[i + 1];
+    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    const dot = (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]);
+    if (Math.abs(cross) < 1e-6 && dot > 0) out.splice(i, 1);
+  }
+  return out;
+}
+
+function commit(ctx: RouteCtx, vertices: readonly Vec[], owner: string, bus: string) {
+  ctx.validator.add(vertices, owner, bus);
+  for (let i = 1; i < vertices.length; i++) ctx.segs.push({ ax: vertices[i - 1][0], ay: vertices[i - 1][1], bx: vertices[i][0], by: vertices[i][1], bus });
+}
+
 
 // ---------------------------------------------------------------------------------------------
 // Gerador
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Gera os circuitos. Se o roteamento ficar abaixo da meta de alimentadoras do aparelho (o dobro da
+ * versão anterior), tenta outra variante determinística da mesma semente (no máximo 3) e fica com a
+ * melhor — mesma semente + mesmo palco = mesmo resultado.
+ */
 export function generateCircuits(layout: StageLayout, options: GenerateOptions = {}): CircuitSet {
+  const target = perDevice(C.layout.feederTarget, layout.device);
+  let best: CircuitSet | null = null;
+  for (let variant = 0; variant < 3; variant++) {
+    const set = generateOnce(layout, options, variant);
+    if (!best || set.feeders.length > best.feeders.length) best = set;
+    if (best.feeders.length >= target) break;
+  }
+  return best!;
+}
+
+function generateOnce(layout: StageLayout, options: GenerateOptions, variant: number): CircuitSet {
   const seed = options.seed ?? C.seed;
   const P = layout.pitch;
-  const sub = layout.sub;
   const device = layout.device;
   const maxBends = pick(C.trace.maxBends, device);
   const obstacles = getStageObstacles(layout);
+  const { grid, work } = getGrid(layout, seed);
   const validator = new Validator(layout, obstacles, maxBends);
-  const rng = createRng(`${seed}|${device}|${layout.counts.left}${layout.counts.top}`);
+  const rng = createRng(`${seed}|${device}|${Math.round(layout.width)}x${Math.round(layout.height)}|v${variant}`);
   const radius = C.trace.bendRadius * P;
+  const ctx: RouteCtx = { layout, grid, work, validator, segs: [], reserved: new Map(), penalty: new Map(), maxBends, rng };
+
+  // ---- Portas e raios reservados ----
+  const ports = planPorts(layout, obstacles, rng);
+  for (const p of ports) for (const n of rayNodes(layout, grid, p, C.router.corridor * P)) ctx.reserved.set(n, p.bus);
+
+  // ---- Vias das secundárias (reservadas antes: as alimentadoras desviam delas) ----
+  const secCount = perDevice(C.layout.secondaries, device);
+  const vias: Array<{ slot: string; side: Edge; node: number }> = [];
+  for (let s = 0; s < secCount; s++) {
+    const side = SECONDARY_SIDES[s % SECONDARY_SIDES.length];
+    const node = pickPad(ctx, side, ports, createRng(`${seed}|via|${s}`));
+    if (node < 0) continue;
+    const slot = `sec-${s}`;
+    vias.push({ slot, side, node });
+    reserveAround(ctx, node, slot);
+  }
+
+  // ---- Alimentadoras ----
   const traces: CircuitTrace[] = [];
-  const specs = feederSpecs(layout);
-
-  const project = (port: ResolvedPort): Vec => layout.project(port.x, port.y);
-
-  // ---- Alimentadoras: barramentos primeiro ----
-  const busGroups = new Map<string, FeederSpec[]>();
-  for (const s of specs) if (s.bus) busGroups.set(s.bus, [...(busGroups.get(s.bus) ?? []), s]);
-
-  const pushFeeder = (spec: FeederSpec, vertices: Vec[], port: ResolvedPort, portStage: Vec) => {
-    const ax = axisFor(spec.approach, layout);
-    const id = `feeder-${spec.port}`;
-    validator.add(vertices, id, spec.bus);
+  const wpChance = perDevice(C.router.waypointChance, device);
+  const pushFeeder = (p: PortPlan, v: Vec[], side: Edge) => {
     traces.push({
-      id,
-      slot: id,
+      id: `feeder-${p.id}`,
+      slot: `feeder-${p.id}`,
       kind: "feeder",
-      family: spec.family,
-      side: approachSide(spec.approach),
-      vertices,
-      path: buildTracePath(vertices, radius),
-      bends: vertices.length - 2,
-      busId: spec.bus,
-      port,
-      portStage,
-      approachDir: ax.horizontal ? [ax.dir, 0] : [0, ax.dir],
-    });
-  };
-
-  for (const [busId, members] of busGroups) {
-    const approach = members[0].approach;
-    const ax = axisFor(approach, layout);
-    const resolved = members.map((m) => {
-      const port = resolvePortForApproach(m.port, approach);
-      const ps = project(port);
-      return { spec: m, port, ps, m: ax.horizontal ? ps[0] : ps[1], p: ax.horizontal ? ps[1] : ps[0] };
-    });
-    resolved.sort((a, b) => a.p - b.p);
-    let placed = false;
-    for (let attempt = 0; attempt < 120 && !placed; attempt++) {
-      // A linha 0 fica perto da 1ª porta; as outras seguem a P/2 (Seção 2.8).
-      const base = snap(resolved[0].p + rng.int(-4, 2) * sub, sub);
-      const lines = resolved.map((r, i) => {
-        const startP = base + i * sub * (attempt > 80 ? 2 : 1);
-        const extra = rng.range(C.layout.lastBendExtra.min, C.layout.lastBendExtra.max) * P;
-        const halo = haloEdge(ax, layout.haloBox);
-        const lastBendM = ax.dir === 1 ? snap(halo - extra - sub * 0.5, sub, "floor") : snap(halo + extra + sub * 0.5, sub, "ceil");
-        return feederVertices(ax, r.m, r.p, startP, lastBendM, "jog", 0, layout);
-      });
-      // Barramento: corre junto por ≥ 6 × P desde a borda.
-      const runOk = lines.every((v) => v.length === 2 || Math.abs((ax.horizontal ? v[1][0] : v[1][1]) - ax.edge) >= C.layout.busMinRun * P);
-      if (!runOk) continue;
-      const ok = lines.every((v, i) => validator.check(v, { owner: `feeder-${resolved[i].spec.port}`, bus: busId, feeder: true }));
-      if (!ok) continue;
-      // Validar entre si (cada uma já checou contra as anteriores do conjunto? não: adiciona e confere).
-      const tmp: string[] = [];
-      let mutualOk = true;
-      lines.forEach((v, i) => {
-        const owner = `feeder-${resolved[i].spec.port}`;
-        if (!validator.check(v, { owner, bus: busId, feeder: true })) mutualOk = false;
-        validator.add(v, owner, busId);
-        tmp.push(owner);
-      });
-      // Cruzamentos dentro do barramento (mesmo bus tem folga menor, mas não pode cruzar).
-      if (mutualOk) {
-        for (let i = 0; i < lines.length && mutualOk; i++)
-          for (let j = i + 1; j < lines.length && mutualOk; j++) if (polylinesCross(lines[i], lines[j])) mutualOk = false;
-      }
-      tmp.forEach((o) => validator.remove(o));
-      if (!mutualOk) continue;
-      lines.forEach((v, i) => pushFeeder(resolved[i].spec, v, resolved[i].port, resolved[i].ps));
-      placed = true;
-    }
-    if (!placed) {
-      // Sem barramento possível: cada uma vira trilha simples (cai no laço abaixo).
-      for (const m of members) (m as { bus?: string }).bus = undefined;
-    }
-  }
-
-  // ---- Alimentadoras simples (lados, topo, base) ----
-  for (const spec of specs) {
-    if (traces.some((t) => t.id === `feeder-${spec.port}`)) continue;
-    if (spec.family === "corner") continue;
-    const ax = axisFor(spec.approach, layout);
-    const port = resolvePortForApproach(spec.port, spec.approach);
-    const ps = project(port);
-    const portM = ax.horizontal ? ps[0] : ps[1];
-    const portP = ax.horizontal ? ps[1] : ps[0];
-    const owner = `feeder-${spec.port}`;
-    let chosen: Vec[] | null = null;
-    for (let attempt = 0; attempt < 160 && !chosen; attempt++) {
-      const span = attempt < 100 ? 8 : 14;
-      const k = rng.int(-span, span);
-      const startP = k === 0 && rng.chance(0.6) ? portP : snap(portP + k * sub, sub);
-      const extra = rng.range(C.layout.lastBendExtra.min, C.layout.lastBendExtra.max) * P;
-      const halo = haloEdge(ax, layout.haloBox);
-      const lastBendM = ax.dir === 1 ? snap(halo - extra - sub * 0.5, sub, "floor") : snap(halo + extra + sub * 0.5, sub, "ceil");
-      const variant = maxBends >= 3 && rng.chance(0.35) ? "step" : "jog";
-      const v = feederVertices(ax, portM, portP, startP, lastBendM, variant, rng.range(0.3, 0.6), layout);
-      if (validator.check(v, { owner, feeder: true })) chosen = v;
-    }
-    if (!chosen) {
-      const straight = feederVertices(ax, portM, portP, portP, 0, "jog", 0, layout);
-      chosen = straight;
-    }
-    pushFeeder(spec, chosen, port, ps);
-  }
-
-  // ---- Alimentadoras de canto ----
-  for (const spec of specs) {
-    if (spec.family !== "corner" || !spec.corner) continue;
-    const ax = axisFor(spec.approach, layout);
-    const port = resolvePortForApproach(spec.port, spec.approach);
-    const ps = project(port);
-    const owner = `feeder-${spec.port}`;
-    let chosen: Vec[] | null = null;
-    for (let attempt = 0; attempt < 160 && !chosen; attempt++) {
-      const extraMax = attempt < 80 ? C.layout.lastBendExtra.max : C.layout.lastBendExtra.max + 6;
-      const v = cornerFeeder(ax, ps, spec.corner, rng.range(C.layout.lastBendExtra.min, extraMax) * P, layout, rng, maxBends);
-      if (v && validator.check(v, { owner, feeder: true })) chosen = v;
-    }
-    if (!chosen) continue;
-    pushFeeder(spec, chosen, port, ps);
-  }
-
-  // ---- Secundárias ----
-  const feederCount = (fam: Family) => traces.filter((t) => t.family === fam).length;
-  const secondaryPlan: { family: Family; edge: Edge; corner?: Corner; slot: string }[] = [];
-  const fams: Edge[] = ["left", "right", "top", "bottom"];
-  for (const fam of fams) {
-    const n = Math.max(0, layout.counts[fam] - feederCount(fam));
-    for (let i = 0; i < n; i++) secondaryPlan.push({ family: fam, edge: fam, slot: `sec-${fam}-${i}` });
-  }
-  const cornerSecondaries = Math.max(0, layout.counts.corners - feederCount("corner"));
-  const freeCorners: Corner[] = (["TL", "TR", "BL", "BR"] as Corner[]).filter((c) => !specs.some((s) => s.corner === c));
-  for (let i = 0; i < cornerSecondaries; i++) {
-    const corner = freeCorners[i % Math.max(1, freeCorners.length)] ?? "TL";
-    secondaryPlan.push({ family: "corner", edge: corner[0] === "T" ? "top" : "bottom", corner, slot: `sec-corner-${corner}-${i}` });
-  }
-
-  for (const plan of secondaryPlan) {
-    const gen = options.renewals?.get(plan.slot) ?? 0;
-    const local = gen === 0 ? rng : createRng(`${seed}|${plan.slot}|${gen}`);
-    const v = proposeSecondary(plan, layout, local, validator, maxBends);
-    if (!v) continue;
-    validator.add(v, plan.slot);
-    traces.push({
-      id: gen === 0 ? plan.slot : `${plan.slot}~${gen}`,
-      slot: plan.slot,
-      kind: "secondary",
-      family: plan.family,
-      side: plan.edge,
+      side,
       vertices: v,
       path: buildTracePath(v, radius),
       bends: v.length - 2,
-      pad: v[v.length - 1],
+      busId: p.bus,
+      port: p.port,
+      portStage: p.stage,
+      approachDir: p.unit,
     });
+  };
+  // Inícios na borda na MESMA ordem circular das portas em volta da logo: no anel logo↔borda, só
+  // assim as trilhas chegam sem se cruzar e nenhuma porta fica cercada pelas vizinhas.
+  const starts = assignStarts(ports, layout, rng);
+  // Enquanto uma porta não é roteada, a linha do raio dela até o seu início CUSTA caro para as outras
+  // trilhas (atravessá-la é o que cercaria a porta). Ao rotear (ou desistir), o custo sai.
+  const lines = new Map<string, number[]>();
+  for (const p of ports) {
+    const wish = starts.get(p.id)!;
+    const st = makeStart(layout, grid, wish.edge, wish.along);
+    const ray = rayNodes(layout, grid, p, C.router.corridor * P + layout.sub);
+    if (!st || !ray.length) continue;
+    const nodes = rasterLine(grid, ray[ray.length - 1], st.node);
+    for (const n of nodes) if (!ctx.penalty.has(n)) ctx.penalty.set(n, p.id);
+    lines.set(p.id, nodes);
+  }
+  const release = (p: PortPlan) => {
+    for (const n of lines.get(p.id) ?? []) if (ctx.penalty.get(n) === p.id) ctx.penalty.delete(n);
+  };
+  const buses = new Map<string, PortPlan[]>();
+  for (const p of ports) buses.set(p.bus, [...(buses.get(p.bus) ?? []), p]);
+  // Ordem de varredura angular (a partir da maior folga entre portas): as portas ainda não roteadas
+  // ficam todas de um lado — ninguém é cercado pelos dois lados.
+  const order = [...buses.values()];
+  const angOf = (m: PortPlan[]) => Math.atan2(m[0].haloExit[1] - layout.centerY, m[0].haloExit[0] - layout.centerX);
+  order.sort((a, b) => angOf(a) - angOf(b));
+  if (order.length > 1) {
+    let gapAt = 0;
+    let gapMax = -1;
+    for (let i = 0; i < order.length; i++) {
+      const a = angOf(order[i]);
+      const b = angOf(order[(i + 1) % order.length]) + (i + 1 === order.length ? 2 * Math.PI : 0);
+      if (b - a > gapMax) {
+        gapMax = b - a;
+        gapAt = (i + 1) % order.length;
+      }
+    }
+    order.push(...order.splice(0, gapAt));
+  }
+  for (const members of order) {
+    members.sort((a, b) => a.line - b.line);
+    const waypoint = rng.chance(wpChance);
+    let leader: { p: PortPlan; v: Vec[] } | null = null;
+    members.forEach((p, m) => {
+      const owner = `feeder-${p.id}`;
+      // Seguidor do barramento: a trilha do líder deslocada para o raio desta porta (dobram juntas).
+      if (leader) {
+        release(p);
+        const a = p.unit;
+        const nx = a[1];
+        const ny = -a[0];
+        const d = (p.stage[0] - leader.p.stage[0]) * nx + (p.stage[1] - leader.p.stage[1]) * ny;
+        const off = offsetPolyline(leader.v.slice(0, -1).concat([[leader.p.stage[0], leader.p.stage[1]]]), d);
+        if (off) {
+          off[off.length - 1] = [p.stage[0] + a[0] * TIP_OVERLAP, p.stage[1] + a[1] * TIP_OVERLAP];
+          const v = clampStartToEdge(off, layout);
+          if (v && validator.check(v, { owner, bus: p.bus, feeder: true })) {
+            commit(ctx, v, owner, p.bus);
+            pushFeeder(p, v, sideOfStart(v[0], layout));
+            return;
+          }
+        }
+      }
+      const wish = starts.get(p.id)!;
+      release(p);
+      const tries: Array<{ edge: Edge; along: number; wp: boolean }> = [
+        { edge: wish.edge, along: wish.along, wp: waypoint && m === 0 },
+        { edge: wish.edge, along: wish.along, wp: false },
+      ];
+      let done = false;
+      for (const t of tries) {
+        const start = makeStart(layout, grid, t.edge, t.along);
+        const v = start ? routeFeeder(ctx, p, start, t.wp) : null;
+        if (!v || !validator.check(v, { owner, bus: p.bus, feeder: true })) continue;
+        commit(ctx, v, owner, p.bus);
+        pushFeeder(p, v, sideOfStart(v[0], layout));
+        if (!leader) leader = { p, v };
+        done = true;
+        break;
+      }
+      // Entrada reta da borda (o raio da porta chega livre até a borda — comum nas laterais do celular)
+      if (!done) {
+        const v = straightFeeder(ctx, p);
+        if (v && validator.check(v, { owner, bus: p.bus, feeder: true })) {
+          commit(ctx, v, owner, p.bus);
+          pushFeeder(p, v, sideOfStart(v[0], layout));
+        }
+      }
+    });
+  }
+
+  // ---- Secundárias (até as vias reservadas) ----
+  for (const via of vias) {
+    const gen = options.renewals?.get(via.slot) ?? 0;
+    const t =
+      gen === 0
+        ? routeSecondary(ctx, via.slot, via.side, via.node, createRng(`${seed}|${via.slot}|0`))
+        : routeSecondary(ctx, via.slot, via.side, -1, createRng(`${seed}|${via.slot}|${gen}`), gen);
+    if (t) traces.push(t);
   }
 
   // ---- Ramais (stubs) ----
@@ -523,27 +825,147 @@ export function generateCircuits(layout: StageLayout, options: GenerateOptions =
     if (!stubRng.chance(stubRatio)) continue;
     const stub = proposeStub(t, layout, stubRng, validator, radius);
     if (stub) {
-      validator.add(stub.vertices, `${t.slot}:stub`);
+      validator.add(stub.vertices, `${t.slot}:stub`, `${t.slot}:stub`);
       traces[i] = { ...t, stub };
     }
   }
 
-  // ---- Qualidade reduzida: 70 % (saem secundárias primeiro) ----
+  return finalize(traces, seed, options.traceFraction ?? 1);
+}
+
+/** Qualidade reduzida: mantém uma fração das trilhas — saem as secundárias primeiro, depois as
+ * alimentadoras numa ordem estável (o conjunto reduzido é SUBCONJUNTO do completo: a troca recolhe
+ * trilhas, não redesenha nada). */
+/** Subconjunto reduzido de um conjunto completo (mesma geometria; para o rebaixamento gradual). */
+export function subsetCircuits(set: CircuitSet, fraction: number): CircuitSet {
+  return finalize(set.traces, set.seed, fraction);
+}
+
+function finalize(traces: CircuitTrace[], seed: string, fraction: number): CircuitSet {
   let finalTraces = traces;
-  const fraction = options.traceFraction ?? 1;
   if (fraction < 1) {
     const keep = Math.round(traces.length * fraction);
-    const feeders = traces.filter((t) => t.kind === "feeder");
+    const drop = new Set<string>();
     const secondaries = traces.filter((t) => t.kind === "secondary");
-    finalTraces = [...feeders, ...secondaries.slice(0, Math.max(0, keep - feeders.length))];
+    const feeders = traces.filter((t) => t.kind === "feeder");
+    const order = [...secondaries.map((t) => t.id), ...[...feeders].sort((a, b) => hashOf(`${seed}|${a.id}`) - hashOf(`${seed}|${b.id}`)).map((t) => t.id)];
+    for (const id of order) {
+      if (traces.length - drop.size <= keep) break;
+      drop.add(id);
+    }
+    finalTraces = traces.filter((t) => !drop.has(t.id));
   }
-
   return {
     traces: finalTraces,
     feeders: finalTraces.filter((t) => t.kind === "feeder"),
     secondaries: finalTraces.filter((t) => t.kind === "secondary"),
     seed,
   };
+}
+
+function hashOf(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+const SECONDARY_SIDES: readonly Edge[] = ["left", "right", "top", "bottom", "left", "right"];
+
+/** Pad (via) de secundária: 1–8 × P além do halo (ou na periferia), longe dos raios das portas. */
+function pickPad(ctx: RouteCtx, side: Edge, ports: readonly PortPlan[], rng: Rng, probe?: RouteRequest): number {
+  const { layout, grid } = ctx;
+  const P = layout.pitch;
+  const halo = layout.haloBox;
+  const W = layout.width;
+  const H = layout.height;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const periphery = rng.chance(0.35);
+    const d = periphery ? rng.range(9, 16) * P : rng.range(C.layout.secondaryEndBeyondHalo.min, C.layout.secondaryEndBeyondHalo.max) * P;
+    let x: number;
+    let y: number;
+    if (side === "left" || side === "right") {
+      x = side === "left" ? halo.x0 - d : halo.x1 + d;
+      y = rng.range(layout.headerBand + 2 * P, H - layout.bottomBand - 2 * P);
+    } else {
+      y = side === "top" ? halo.y0 - d : halo.y1 + d;
+      x = rng.range(2 * P, W - 2 * P);
+    }
+    if (x < 3 * P || x > W - 3 * P || y < layout.headerBand + 2 * P || y > H - layout.bottomBand - P) continue;
+    const n = nodeAt(grid, Math.round(x / grid.sub), Math.round(y / grid.sub));
+    if (n < 0 || !grid.bend[n] || ctx.reserved.has(n)) continue;
+    const nx = nodeX(grid, n);
+    const ny = nodeY(grid, n);
+    // longe dos raios das portas (deixa a chegada livre)
+    const nearRay = ports.some((p) => {
+      const far: Vec = [p.haloExit[0] - p.unit[0] * 8 * P, p.haloExit[1] - p.unit[1] * 8 * P];
+      return segmentDistance(nx, ny, nx, ny, p.stage[0], p.stage[1], far[0], far[1]) < 1.5 * P;
+    });
+    if (nearRay) continue;
+    if (probe && !passable(ctx.work, n)) continue;
+    return n;
+  }
+  return -1;
+}
+
+function reserveAround(ctx: RouteCtx, node: number, owner: string) {
+  const g = ctx.grid;
+  const i = node % g.ni;
+  const j = Math.floor(node / g.ni);
+  for (let dj = -1; dj <= 1; dj++)
+    for (let di = -1; di <= 1; di++) {
+      const n = nodeAt(g, i + di, j + dj);
+      if (n >= 0 && !ctx.reserved.has(n)) ctx.reserved.set(n, owner);
+    }
+}
+
+/** Roteia uma secundária da borda `side` até o pad `padNode` (ou escolhe outro pad, se −1). */
+function routeSecondary(ctx: RouteCtx, slot: string, side: Edge, padNode: number, rng: Rng, gen = 0): CircuitTrace | null {
+  const { layout, grid, work } = ctx;
+  const base = baseRequest(ctx, slot, slot, ctx.segs);
+  const probe: RouteRequest = { ...base, start: 0, startDir: 0, startRun: 2, goals: new Map() };
+  prepare(work, probe);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const pad = padNode >= 0 && attempt < 2 ? padNode : pickPad(ctx, side, [], rng, probe);
+    if (pad < 0) continue;
+    if (!passable(work, pad)) continue;
+    const px = nodeX(grid, pad);
+    const py = nodeY(grid, pad);
+    const vertical = side === "left" || side === "right";
+    const span = vertical ? layout.height : layout.width;
+    const along = (vertical ? py : px) + gauss(rng) * 0.18 * span;
+    // início na borda que ALCANÇA o pad (o mais perto do sorteado): sem buscas inúteis entre "cunhas"
+    const reach = work.floodFrom([pad]);
+    let start: Start | null = null;
+    for (let k = 0; k <= Math.ceil(span / layout.sub) && !start; k++)
+      for (const sgn of k === 0 ? [1] : [1, -1]) {
+        const s2 = makeStart(layout, grid, side, along + sgn * k * layout.sub);
+        if (s2 && reach[s2.node] && leadInNodes(grid, s2).every((n) => passable(work, n))) {
+          start = s2;
+          break;
+        }
+      }
+    if (!start) continue;
+    const r = route(work, { ...base, start: start.node, startDir: start.dir, startRun: 2, goals: new Map([[pad, { dir: -1, extra: 0 }]]) });
+    if (!r) continue;
+    const inner = nodesToVertices(grid, r.nodes, start.dir).vertices;
+    const v = dedupe([start.point, ...inner, [px, py]]);
+    if (!ctx.validator.check(v, { owner: slot, bus: slot, feeder: false })) continue;
+    commit(ctx, v, slot, slot);
+    return {
+      id: gen === 0 ? slot : `${slot}~${gen}`,
+      slot,
+      kind: "secondary",
+      side,
+      vertices: v,
+      path: buildTracePath(v, C.trace.bendRadius * layout.pitch),
+      bends: v.length - 2,
+      pad: v[v.length - 1],
+    };
+  }
+  return null;
 }
 
 /**
@@ -554,140 +976,176 @@ export function renewSecondary(set: CircuitSet, layout: StageLayout, slot: strin
   const old = set.traces.find((t) => t.slot === slot);
   if (!old || old.kind !== "secondary") return null;
   const maxBends = pick(C.trace.maxBends, layout.device);
-  const validator = new Validator(layout, getStageObstacles(layout), maxBends);
+  const obstacles = getStageObstacles(layout);
+  const { grid, work } = getGrid(layout, seed);
+  const validator = new Validator(layout, obstacles, maxBends);
+  const ctx: RouteCtx = { layout, grid, work, validator, segs: [], reserved: new Map(), penalty: new Map(), maxBends, rng: createRng(`${seed}|${slot}|${generation}`) };
   for (const t of set.traces) {
     if (t.slot === slot) continue;
-    validator.add(t.vertices, t.slot, t.busId);
-    if (t.stub) validator.add(t.stub.vertices, `${t.slot}:stub`);
+    commit(ctx, t.vertices, t.slot, t.busId ?? t.slot);
+    if (t.stub) validator.add(t.stub.vertices, `${t.slot}:stub`, `${t.slot}:stub`);
   }
-  const rng = createRng(`${seed}|${slot}|${generation}`);
-  const plan = { family: old.family, edge: old.side, corner: old.family === "corner" ? (slot.split("-")[2] as Corner) : undefined, slot };
-  const v = proposeSecondary(plan, layout, rng, validator, maxBends);
-  if (!v) return null;
-  return {
-    id: `${slot}~${generation}`,
-    slot,
-    kind: "secondary",
-    family: old.family,
-    side: old.side,
-    vertices: v,
-    path: buildTracePath(v, C.trace.bendRadius * layout.pitch),
-    bends: v.length - 2,
-    pad: v[v.length - 1],
-  };
+  return routeSecondary(ctx, slot, old.side, -1, ctx.rng, generation);
 }
 
-function approachSide(a: Approach): Edge {
-  return a === "fromLeft" ? "left" : a === "fromRight" ? "right" : a === "fromTop" ? "top" : "bottom";
-}
-
-function cornerFeeder(ax: Axis, ps: Vec, corner: Corner, extra: number, layout: StageLayout, rng: Rng, maxBends: number): Vec[] | null {
-  const sub = layout.sub;
-  const halo = haloEdge(ax, layout.haloBox);
-  const lastBendM = ax.dir === 1 ? snap(halo - extra - sub * 0.5, sub, "floor") : snap(halo + extra + sub * 0.5, sub, "ceil");
-  const portM = ax.horizontal ? ps[0] : ps[1];
-  const portP = ax.horizontal ? ps[1] : ps[0];
-  const end = toXY(ax, portM + ax.dir * TIP_OVERLAP, portP);
-  const bend = toXY(ax, lastBendM, portP);
-  // Diagonal saindo da dobra para longe da logo (−dir no eixo principal) e rumo à borda do canto.
-  const outM = -ax.dir;
-  const towardTopOrLeft = ax.horizontal ? corner[0] === "T" : corner[1] === "L";
-  const outP = towardTopOrLeft ? -1 : 1;
-  const dirXY: Vec = ax.horizontal ? [outM, outP] : [outP, outM];
-  // Distância até sair do palco
-  const tx = dirXY[0] > 0 ? (layout.width - bend[0]) / dirXY[0] : -bend[0] / dirXY[0];
-  const ty = dirXY[1] > 0 ? (layout.height - bend[1]) / dirXY[1] : -bend[1] / dirXY[1];
-  const t = Math.min(tx, ty);
-  if (!(t > 0)) return null;
-  const start: Vec = [bend[0] + dirXY[0] * t, bend[1] + dirXY[1] * t];
-  // Variante com entrada perpendicular à borda antes da diagonal (2 dobras).
-  if (maxBends >= 2 && rng.chance(0.5)) {
-    const lead = layout.pitch * rng.range(3, 6);
-    const onTopBottom = Math.abs(start[1]) < 0.5 || Math.abs(start[1] - layout.height) < 0.5;
-    if (onTopBottom) {
-      const sign = start[1] < 1 ? 1 : -1;
-      const k: Vec = [start[0] - dirXY[0] * lead, start[1] - dirXY[1] * lead];
-      const edgeStart: Vec = [k[0], start[1]];
-      void sign;
-      // Entrada vertical da borda até k, depois diagonal até a dobra.
-      return [edgeStart, k, bend, end];
-    }
-  }
-  return [start, bend, end];
-}
-
-function proposeSecondary(
-  plan: { family: Family; edge: Edge; corner?: Corner; slot: string },
-  layout: StageLayout,
-  rng: Rng,
-  validator: Validator,
-  maxBends: number,
-): Vec[] | null {
-  const P = layout.pitch;
-  const sub = layout.sub;
-  const W = layout.width;
-  const H = layout.height;
-  const halo = layout.haloBox;
-  for (let attempt = 0; attempt < 120; attempt++) {
-    let v: Vec[] | null = null;
-    const dEnd = rng.range(C.layout.secondaryEndBeyondHalo.min, C.layout.secondaryEndBeyondHalo.max) * P;
-    if (plan.family === "corner" && plan.corner) {
-      const fromTop = plan.corner[0] === "T";
-      const fromLeft = plan.corner[1] === "L";
-      const sx = snap(fromLeft ? rng.range(0.04, 0.3) * W : rng.range(0.7, 0.96) * W, sub);
-      const sy = fromTop ? 0 : H;
-      const dx = fromLeft ? 1 : -1;
-      const dy = fromTop ? 1 : -1;
-      // Diagonal até parar a dEnd do halo (distância de Chebyshev aproximada).
-      const tx = fromLeft ? halo.x0 - dEnd - sx : sx - (halo.x1 + dEnd);
-      const ty = fromTop ? halo.y0 - dEnd - sy : sy - (halo.y1 + dEnd);
-      const tMax = Math.max(tx, ty);
-      const t = snap(Math.min(tMax, rng.range(0.5, 1) * tMax), sub);
-      if (t < 3 * P) continue;
-      const lead = rng.chance(0.5) && maxBends >= 1 ? snap(rng.range(2, 4) * P, sub) : 0;
-      if (lead > 0) {
-        const k: Vec = [sx, sy + dy * lead];
-        v = [[sx, sy], k, [k[0] + dx * t, k[1] + dy * t]];
-      } else v = [[sx, sy], [sx + dx * t, sy + dy * t]];
-    } else {
-      const horizontal = plan.edge === "left" || plan.edge === "right";
-      const dir = plan.edge === "left" || plan.edge === "top" ? 1 : -1;
-      const edge = plan.edge === "left" || plan.edge === "top" ? 0 : horizontal ? W : H;
-      const spanP = horizontal ? H : W;
-      const bandLo = horizontal ? Math.max(layout.headerBand + P, 2 * P) : 2 * P;
-      const bandHi = horizontal ? spanP - layout.bottomBand - P : spanP - 2 * P;
-      const startP = snap(rng.range(bandLo, bandHi), sub);
-      const haloLo = horizontal ? halo.y0 : halo.x0;
-      const haloHi = horizontal ? halo.y1 : halo.x1;
-      const haloNear = dir === 1 ? (horizontal ? halo.x0 : halo.y0) : horizontal ? halo.x1 : halo.y1;
-      const perpGap = startP < haloLo ? haloLo - startP : startP > haloHi ? startP - haloHi : 0;
-      let endM: number;
-      if (perpGap < 8 * P) endM = haloNear - dir * dEnd;
-      else {
-        // Longe do halo na perpendicular: comprimento livre (periferia), sem atravessar o palco.
-        const lenFrac = rng.range(0.12, 0.42);
-        endM = edge + dir * lenFrac * (horizontal ? W : H);
-      }
-      endM = snap(endM, sub);
-      const total = Math.abs(endM - edge);
-      if (total < 3 * P) continue;
-      const ax: Axis = { horizontal, dir: dir as 1 | -1, edge };
-      if (maxBends >= 2 && rng.chance(0.55) && total > 7 * P) {
-        const delta = snap(rng.range(1, 4) * P, sub) * (rng.chance(0.5) ? 1 : -1);
-        const jogStart = snap(edge + dir * rng.range(3, Math.max(3.1, total / P - 4)) * P, sub);
-        const jogEnd = jogStart + dir * Math.abs(delta);
-        if ((endM - jogEnd) * dir < 1.5 * P) continue;
-        v = [toXY(ax, edge, startP), toXY(ax, jogStart, startP), toXY(ax, jogEnd, startP + delta), toXY(ax, endM, startP + delta)];
-      } else v = [toXY(ax, edge, startP), toXY(ax, endM, startP)];
-    }
-    if (!v) continue;
-    const end = v[v.length - 1];
-    if (!validator.bendPointOk(end[0], end[1])) continue;
-    if (!validator.check(v, { owner: plan.slot, feeder: false })) continue;
-    return v;
-  }
+/** O 1º vértice de uma polilinha deslocada precisa continuar exatamente na borda do palco. */
+function clampStartToEdge(v: Vec[], layout: StageLayout): Vec[] | null {
+  const [x, y] = v[0];
+  const eps = 0.5;
+  if (Math.abs(x) < eps || Math.abs(x - layout.width) < eps || Math.abs(y) < eps || Math.abs(y - layout.height) < eps) return v;
   return null;
 }
+
+/** Trilha reta da borda até a porta, se o raio da porta sai livre até a borda do palco. */
+function straightFeeder(ctx: RouteCtx, p: PortPlan): Vec[] | null {
+  const { layout, grid, work } = ctx;
+  if (p.unit[0] !== 0 && p.unit[1] !== 0) return null;
+  prepare(work, baseRequest(ctx, p.bus, p.id, ctx.segs));
+  const ray = rayNodes(layout, grid, p, Math.max(layout.width, layout.height));
+  if (!ray.length || !ray.every((n) => passable(work, n))) return null;
+  const last = ray[ray.length - 1];
+  const x = nodeX(grid, last);
+  const y = nodeY(grid, last);
+  // o raio precisa terminar na borda (a menos de P/2 dela)
+  const edgePoint: Vec | null =
+    p.unit[0] > 0 && x < grid.sub ? [0, p.stage[1]] : p.unit[0] < 0 && x > layout.width - grid.sub - 1e-6 ? [layout.width, p.stage[1]] : p.unit[1] > 0 && y < grid.sub ? [p.stage[0], 0] : p.unit[1] < 0 && y > layout.height - grid.sub - 1e-6 ? [p.stage[0], layout.height] : null;
+  if (!edgePoint) return null;
+  return [edgePoint, [p.stage[0] + p.unit[0] * TIP_OVERLAP, p.stage[1] + p.unit[1] * TIP_OVERLAP]];
+}
+
+/** Linha 4-conectada de nós entre dois nós (barreira: nenhuma diagonal passa entre os nós). */
+function rasterLine(grid: RouterGrid, a: number, b: number): number[] {
+  let i = a % grid.ni;
+  let j = Math.floor(a / grid.ni);
+  const i1 = b % grid.ni;
+  const j1 = Math.floor(b / grid.ni);
+  const dx = Math.abs(i1 - i);
+  const dy = Math.abs(j1 - j);
+  const sx = i < i1 ? 1 : -1;
+  const sy = j < j1 ? 1 : -1;
+  let err = dx - dy;
+  const out: number[] = [];
+  for (let guard = 0; guard < 4 * (dx + dy) + 4; guard++) {
+    out.push(j * grid.ni + i);
+    if (i === i1 && j === j1) break;
+    const e2 = 2 * err;
+    if (e2 > -dy) {
+      err -= dy;
+      i += sx;
+      if (e2 < dx) out.push(j * grid.ni + i); // passo diagonal vira dois passos retos
+    }
+    if (e2 < dx) {
+      err += dx;
+      j += sy;
+    }
+  }
+  return out;
+}
+
+/** Borda em que está o 1º vértice. */
+function sideOfStart(v: Vec, layout: StageLayout): Edge {
+  if (v[0] <= 0.5) return "left";
+  if (v[0] >= layout.width - 0.5) return "right";
+  return v[1] <= 0.5 ? "top" : "bottom";
+}
+
+/**
+ * Inícios das alimentadoras na borda do palco (perímetro τ, sentido horário a partir do canto
+ * superior esquerdo). Cada barramento sorteia um "desejo" (borda + posição perto da sua porta); os
+ * desejos são então redistribuídos para seguir a ordem angular das portas (melhor rotação cíclica) e
+ * espaçados (P/2 dentro do barramento, ≥ 1 × P entre barramentos).
+ */
+function assignStarts(ports: readonly PortPlan[], layout: StageLayout, rng: Rng): Map<string, { edge: Edge; along: number }> {
+  const W = layout.width;
+  const H = layout.height;
+  const per = 2 * (W + H);
+  const cx = layout.centerX;
+  const cy = layout.centerY;
+  const tauOf = (edge: Edge, along: number) => (edge === "top" ? along : edge === "right" ? W + along : edge === "bottom" ? W + H + (W - along) : 2 * W + H + (H - along));
+  const fromTau = (t0: number): { edge: Edge; along: number } => {
+    const t = ((t0 % per) + per) % per;
+    if (t < W) return { edge: "top", along: t };
+    if (t < W + H) return { edge: "right", along: t - W };
+    if (t < 2 * W + H) return { edge: "bottom", along: W - (t - W - H) };
+    return { edge: "left", along: H - (t - 2 * W - H) };
+  };
+  const angleOfTau = (t: number) => {
+    const { edge, along } = fromTau(t);
+    const [x, y] = edge === "top" ? [along, 0] : edge === "right" ? [W, along] : edge === "bottom" ? [along, H] : [0, along];
+    return Math.atan2(y - cy, x - cx);
+  };
+  const byBus = new Map<string, PortPlan[]>();
+  for (const p of ports) byBus.set(p.bus, [...(byBus.get(p.bus) ?? []), p]);
+  const wishes: number[] = [];
+  for (const members of byBus.values()) {
+    const lead = members[0];
+    const edge = weightedEdge(edgeChoices(lead, layout), rng);
+    const t0 = tauOf(edge, alongFor(lead, edge, layout, rng));
+    members.forEach((_, m) => wishes.push(t0 + m * 1e-3));
+  }
+  const n = ports.length;
+  const angP = ports.map((p) => Math.atan2(p.haloExit[1] - cy, p.haloExit[0] - cx));
+  const portOrder = ports.map((_, i) => i).sort((a, b) => angP[a] - angP[b]);
+  const wishAng = wishes.map(angleOfTau);
+  const wishOrder = wishes.map((_, i) => i).sort((a, b) => wishAng[a] - wishAng[b]);
+  const angDiff = (a: number, b: number) => {
+    const d = Math.abs(a - b) % (2 * Math.PI);
+    return Math.min(d, 2 * Math.PI - d);
+  };
+  let bestK = 0;
+  let bestCost = Infinity;
+  for (let k = 0; k < n; k++) {
+    let cost = 0;
+    for (let i = 0; i < n; i++) cost += angDiff(angP[portOrder[i]], wishAng[wishOrder[(i + k) % n]]);
+    if (cost < bestCost) {
+      bestCost = cost;
+      bestK = k;
+    }
+  }
+  const assigned = new Array<number>(n);
+  for (let i = 0; i < n; i++) assigned[portOrder[i]] = wishes[wishOrder[(i + bestK) % n]];
+  // espaçamento ao longo do perímetro (na ordem angular das portas, a partir da maior folga)
+  const seq = [...portOrder];
+  let gapAt = 0;
+  let gapMax = -1;
+  for (let i = 0; i < n; i++) {
+    const a = assigned[seq[i]];
+    const b = assigned[seq[(i + 1) % n]];
+    const g = (((b - a) % per) + per) % per;
+    if (g > gapMax) {
+      gapMax = g;
+      gapAt = (i + 1) % n;
+    }
+  }
+  const rot = [...seq.slice(gapAt), ...seq.slice(0, gapAt)];
+  const out = new Map<string, { edge: Edge; along: number }>();
+  let prev = -Infinity;
+  let prevBus = "";
+  for (const idx of rot) {
+    const p = ports[idx];
+    let t = assigned[idx];
+    if (prev > -Infinity) {
+      while (t < prev - per / 2) t += per;
+      const need = p.bus === prevBus ? layout.sub : layout.pitch;
+      if (t < prev + need) t = prev + need;
+    }
+    prev = t;
+    prevBus = p.bus;
+    out.set(p.id, fromTau(t));
+  }
+  return out;
+}
+
+function weightedEdge(choices: Array<{ edge: Edge; weight: number }>, rng: Rng): Edge {
+  const total = choices.reduce((a, c) => a + c.weight, 0);
+  let r = rng.next() * total;
+  for (const c of choices) {
+    r -= c.weight;
+    if (r <= 0) return c.edge;
+  }
+  return choices[0].edge;
+}
+
 
 function proposeStub(t: CircuitTrace, layout: StageLayout, rng: Rng, validator: Validator, radius: number): CircuitStub | null {
   const P = layout.pitch;
@@ -695,14 +1153,9 @@ function proposeStub(t: CircuitTrace, layout: StageLayout, rng: Rng, validator: 
   // Segmentos candidatos: retos, longos; numa alimentadora, nunca o segmento final.
   const lastIdx = t.kind === "feeder" ? v.length - 2 : v.length - 1;
   const cands: number[] = [];
-  for (let i = 1; i < lastIdx + (t.kind === "feeder" ? 0 : 0); i++) {
+  for (let i = 1; i <= lastIdx; i++) {
     const len = Math.hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1]);
     if (len >= 5 * P) cands.push(i);
-  }
-  if (t.kind === "secondary") {
-    const i = v.length - 1;
-    const len = Math.hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1]);
-    if (len >= 5 * P && !cands.includes(i)) cands.push(i);
   }
   if (!cands.length) return null;
   for (let attempt = 0; attempt < 24; attempt++) {
@@ -724,14 +1177,12 @@ function proposeStub(t: CircuitTrace, layout: StageLayout, rng: Rng, validator: 
       py = -py;
     }
     const isDiag = Math.abs(ux) > 1e-3 && Math.abs(uy) > 1e-3;
-    // 45° em relação ao segmento: para trás + para fora.
     let dx = -ux + px;
     let dy = -uy + py;
     const dl = Math.hypot(dx, dy);
     dx /= dl;
     dy /= dl;
     if (isDiag) {
-      // Em diagonal, o ramal sai na horizontal/vertical mais "para fora".
       if (Math.abs(dx) > Math.abs(dy)) {
         dx = Math.sign(dx);
         dy = 0;
@@ -740,15 +1191,11 @@ function proposeStub(t: CircuitTrace, layout: StageLayout, rng: Rng, validator: 
         dx = 0;
       }
     }
-    // Não pode apontar para a logo.
     if (dx * (layout.centerX - ox) + dy * (layout.centerY - oy) > 0) continue;
     const sl = rng.range(1, 2) * P * (isDiag ? 1 : Math.SQRT2);
     const pad: Vec = [ox + dx * sl, oy + dy * sl];
     const verts: Vec[] = [[ox, oy], pad];
     if (!validator.bendPointOk(pad[0], pad[1])) continue;
-    // Checagem de folga ignorando a trilha-mãe (o ramal nasce nela).
-    const saveMin = C.trace.minSegment;
-    void saveMin;
     if (!stubClear(verts, t, layout, validator)) continue;
     return { vertices: verts, path: buildTracePath(verts, radius), pad };
   }
@@ -770,45 +1217,4 @@ function stubClear(verts: Vec[], parent: CircuitTrace, layout: StageLayout, vali
     if (inBox(x, y, layout.indicatorBox, 4)) return false;
   }
   return len > 0;
-}
-
-// ---------------------------------------------------------------------------------------------
-// Geometria de segmentos
-// ---------------------------------------------------------------------------------------------
-
-function orient(ax: number, ay: number, bx: number, by: number, cx: number, cy: number) {
-  return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-}
-
-export function segmentsIntersect(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean {
-  const o1 = orient(ax, ay, bx, by, cx, cy);
-  const o2 = orient(ax, ay, bx, by, dx, dy);
-  const o3 = orient(cx, cy, dx, dy, ax, ay);
-  const o4 = orient(cx, cy, dx, dy, bx, by);
-  return o1 * o2 < 0 && o3 * o4 < 0;
-}
-
-function pointSegDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const l2 = dx * dx + dy * dy;
-  const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
-  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
-}
-
-export function segmentDistance(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): number {
-  if (segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy)) return 0;
-  return Math.min(
-    pointSegDist(ax, ay, cx, cy, dx, dy),
-    pointSegDist(bx, by, cx, cy, dx, dy),
-    pointSegDist(cx, cy, ax, ay, bx, by),
-    pointSegDist(dx, dy, ax, ay, bx, by),
-  );
-}
-
-export function polylinesCross(a: readonly Vec[], b: readonly Vec[]): boolean {
-  for (let i = 1; i < a.length; i++)
-    for (let j = 1; j < b.length; j++)
-      if (segmentsIntersect(a[i - 1][0], a[i - 1][1], a[i][0], a[i][1], b[j - 1][0], b[j - 1][1], b[j][0], b[j][1])) return true;
-  return false;
 }

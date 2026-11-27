@@ -8,9 +8,9 @@
  */
 
 import gsap from "gsap";
-import { HERO_CORE_CONFIG, initialQuality, pick, resolvePulseLimits, type QualityLevel } from "../config/heroCoreConfig";
+import { HERO_CORE_CONFIG, initialQuality, resolvePulseLimits, type QualityLevel } from "../config/heroCoreConfig";
 import { computeStageLayout, type StageLayout } from "../layout/stageLayout";
-import { generateCircuits, renewSecondary, type CircuitSet, type CircuitTrace, type Edge } from "../circuits/generateCircuits";
+import { generateCircuits, renewSecondary, subsetCircuits, type CircuitSet, type CircuitTrace } from "../circuits/generateCircuits";
 import { createRng, type Rng } from "../circuits/prng";
 import { heroCoreStore } from "../state/heroCoreStore";
 import { PulseSystem, type ArrivalEvent } from "../energy/pulseSystem";
@@ -23,6 +23,8 @@ import { hasWebGL } from "@/features/design-system/webgl/webglSupport";
 import type { LogoScene, LogoSceneFrame } from "../webgl/logoScene";
 
 const C = HERO_CORE_CONFIG;
+/** Espera de resize: agrupa o arraste da janela num relayout só (revisão técnica, item 5). */
+const RESIZE_DEBOUNCE_MS = 140;
 
 export interface HeroCoreElements {
   stage: HTMLElement;
@@ -36,13 +38,14 @@ export interface HeroCoreElements {
 
 export interface HeroCoreEngineOptions {
   reducedMotion: boolean;
-  /** Força o fallback sem WebGL. */
-  forceFallback?: boolean;
   /** A animação CSS (JS atrasado) já energizou a logo: não repetir a intro a partir do escuro. */
   alreadyEnergized?: boolean;
 }
 
-/** Diagnóstico exposto em `window.__heroCore` (só leitura; usado nos testes de navegador). */
+/**
+ * Diagnóstico somente leitura em `window.__heroCore()` — só em desenvolvimento ou quando a página
+ * define `window.__HERO_CORE_DEBUG__ = true` antes do motor subir (testes de navegador).
+ */
 export interface HeroCoreDebug {
   phase: string;
   mode: string;
@@ -50,22 +53,38 @@ export interface HeroCoreDebug {
   t: number | null;
   activePulses: number;
   poolAllocated: number;
-  activeWaves: number;
   contourPulses: number;
   emitted: number;
+  emittedBySide: Record<string, number>;
   arrivals: number;
   frames: number;
   running: boolean;
   traces: number;
+  feeders: number;
   renewals: number;
   fps: number;
+  /** Tempo médio de trabalho por quadro (ms) na última janela. */
+  workMs: number;
 }
 
 type Mode = "webgl" | "fallback" | "pending";
 
+function debugEnabled(): boolean {
+  return process.env.NODE_ENV !== "production" || (window as unknown as { __HERO_CORE_DEBUG__?: boolean }).__HERO_CORE_DEBUG__ === true;
+}
+
+function idle(timeout = 300): Promise<void> {
+  return new Promise((resolve) => {
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(() => resolve(), { timeout });
+    else setTimeout(resolve, 16);
+  });
+}
+
 export class HeroCoreEngine {
   private layout: StageLayout | null = null;
   private set: CircuitSet | null = null;
+  private layoutDpr = 0;
   private readonly rng: Rng = createRng(`runtime-${Math.floor(performance.now())}`);
   private readonly traceLayer: TraceLayer;
   private readonly pulseCanvas: PulseCanvas;
@@ -88,27 +107,28 @@ export class HeroCoreEngine {
   private readyAt = 0;
   private webglFirstFrame = false;
   private readonly cleanups: Array<() => void> = [];
-  private nextWaveAt = 0;
-  private nextBurstAt = 0;
   private nextRenewAt = 0;
-  private lastWaveSide: Edge | null = null;
   private readonly renewLog: number[] = [];
-  private renewal: { slot: string; oldId: string; phase: "out" | "in"; start: number; next?: CircuitTrace } | null = null;
+  private renewal: { slot: string; oldId: string; phase: "out" | "in"; start: number; gen: number; next?: CircuitTrace } | null = null;
   private readonly retracts = new Map<string, number>();
   private readonly drawOverride = new Map<string, number>();
+  /** Rebaixamento gradual: trilhas que saem recolhem antes de o conjunto reduzido assumir. */
+  private reduce: { next: CircuitSet; removed: string[]; start: number } | null = null;
   // qualidade adaptativa
   private winStart = 0;
   private winFrames = 0;
-  private winTime = 0;
+  private winInterval = 0;
+  private winInterval2 = 0;
+  private winWork = 0;
   private slowWindows = 0;
   private fps = 0;
+  private workMs = 0;
   private scrolledAway = false;
 
   constructor(
     private readonly el: HeroCoreElements,
     private readonly opts: HeroCoreEngineOptions,
   ) {
-    heroCoreStore.mounts++;
     heroCoreStore.markInitializing();
     this.traceLayer = new TraceLayer(el.traces);
     this.pulseCanvas = new PulseCanvas(el.pulses);
@@ -119,7 +139,7 @@ export class HeroCoreEngine {
     const device = computeStageLayout({ stageW: vw, stageH: Math.max(300, vh - 68), viewportW: vw, viewportH: vh, pose: "flat" }).device;
     heroCoreStore.initQuality(initialQuality(device));
     if (device !== "desktop") heroCoreStore.capQuality("balanced");
-    this.quality = heroCoreStore.getSnapshot().quality ?? initialQuality(device);
+    this.quality = heroCoreStore.quality ?? initialQuality(device);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -127,12 +147,13 @@ export class HeroCoreEngine {
   // ---------------------------------------------------------------------------------------------
 
   start() {
-    const wantWebGL = !this.opts.forceFallback && !heroCoreStore.webglFailed && hasWebGL();
+    const wantWebGL = !heroCoreStore.webglFailed && hasWebGL();
     this.mode = wantWebGL ? "pending" : "fallback";
+    this.el.stage.dataset.mode = this.mode;
     this.relayout();
     this.observe();
     this.el.stage.dataset.engine = "on";
-    if (wantWebGL) this.loadWebGL();
+    if (wantWebGL) void this.loadWebGL();
     else this.useFallback();
     this.readyAt = performance.now();
     if (this.opts.alreadyEnergized && !heroCoreStore.started) {
@@ -145,7 +166,7 @@ export class HeroCoreEngine {
     } else {
       this.setRunning();
     }
-    (window as unknown as { __heroCore?: () => HeroCoreDebug }).__heroCore = () => this.debug();
+    if (debugEnabled()) (window as unknown as { __heroCore?: () => HeroCoreDebug }).__heroCore = () => this.debug();
   }
 
   destroy() {
@@ -172,17 +193,32 @@ export class HeroCoreEngine {
   // WebGL / fallback
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * Carrega o WebGL em ETAPAS, cada uma numa tarefa própria (revisão técnica, item 2 — antes era um
+   * quadro único de ~1,7 s na 1ª visita): import do Three no ócio → geometria/materiais → ambiente
+   * (PMREM) no ócio → `compileAsync` (shaders compilados fora do quadro) → só então o canvas assume.
+   * Até lá o vetor da logo segue visível.
+   */
   private async loadWebGL() {
     try {
+      await idle();
+      if (this.destroyed) return;
       const mod = await import("../webgl/logoScene");
+      if (this.destroyed || !this.layout) return;
+      await idle();
       if (this.destroyed || !this.layout) return;
       const scene = mod.createLogoScene(this.el.webglHost, this.layout, this.energy, this.quality, this.dpr());
       scene.onContextLost = () => this.failWebGL();
+      await scene.prepare(idle);
+      if (this.destroyed) {
+        scene.dispose();
+        return;
+      }
+      if (this.layout) scene.resize(this.layout, this.dpr());
       this.scene = scene;
       this.mode = "webgl";
       heroCoreStore.setRenderMode("webgl");
       this.el.stage.dataset.mode = "webgl";
-      // Os circuitos já foram gerados com a pose 3D (modo "pending" usa a mesma pose): nada muda.
       if (this.opts.reducedMotion) this.renderStatic();
     } catch {
       this.failWebGL();
@@ -225,12 +261,22 @@ export class HeroCoreEngine {
     if (!W || !H) return;
     // "pending" já usa a pose 3D: quando o WebGL chega, a geometria dos circuitos é a mesma.
     const pose = this.mode === "fallback" ? "flat" : "3d";
-    if (!force && this.layout && this.layout.width === W && this.layout.height === H && this.layout.pose === pose) return;
+    const dpr = this.dpr();
+    if (!force && this.layout && this.layout.width === W && this.layout.height === H && this.layout.pose === pose) {
+      // só a densidade de pixels mudou (troca de monitor): redimensiona os canvases, sem refazer nada
+      if (dpr !== this.layoutDpr) this.resizeCanvases();
+      return;
+    }
     const layout = computeStageLayout({ stageW: W, stageH: H, viewportW: window.innerWidth, viewportH: window.innerHeight, pose });
     this.layout = layout;
     this.energy.pxPerRef = layout.lockupH / 817.574;
     this.energy.device = layout.device;
     this.energy.reducedQuality = this.quality === "reduced";
+    // renovação / rebaixamento em curso não sobrevivem a um novo conjunto de trilhas
+    this.renewal = null;
+    this.reduce = null;
+    this.retracts.clear();
+    this.drawOverride.clear();
     const set = generateCircuits(layout, {
       traceFraction: this.quality === "reduced" ? C.quality.reducedTraceFraction : 1,
       renewals: heroCoreStore.renewals,
@@ -238,10 +284,7 @@ export class HeroCoreEngine {
     this.set = set;
     this.energy.registerPorts(set.feeders.map((f) => f.port!).filter(Boolean));
     this.traceLayer.build(set, layout);
-    const dpr = this.dpr();
-    this.pulseCanvas.resize(W, H, dpr, layout.device, layout.pitch);
-    this.overlay.resize(layout, dpr);
-    this.scene?.resize(layout, dpr);
+    this.resizeCanvases();
     const limits = resolvePulseLimits(layout.device, layout.viewportW, this.quality);
     const pulseParams = { device: layout.device, maxConcurrent: limits.max, ratePerS: limits.rate, quality: this.quality };
     if (!this.pulses) {
@@ -267,6 +310,16 @@ export class HeroCoreEngine {
     if (!this.running) this.renderOnce();
   }
 
+  private resizeCanvases() {
+    const layout = this.layout;
+    if (!layout) return;
+    const dpr = this.dpr();
+    this.layoutDpr = dpr;
+    this.pulseCanvas.resize(layout.width, layout.height, dpr, layout.device, layout.pitch);
+    this.overlay.resize(layout, dpr);
+    this.scene?.resize(layout, dpr);
+  }
+
   private rebuildTimeline() {
     if (!this.set || !this.layout) return;
     this.intro?.timeline.kill();
@@ -281,12 +334,12 @@ export class HeroCoreEngine {
     const layout = this.layout;
     this.intro = buildIntroTimeline(this.set, layout.device, layout.pitch, createRng(`intro|${C.seed}`), {
       firstPulse: (trace, factor) => this.pulses?.launch(trace, "thin", this.lastT, { speedFactor: factor, force: true, boost: 1.15 }),
-      wave: (trace, factor) => this.pulses?.launch(trace, "wave", this.lastT, { speedFactor: factor, boost: 1 }),
+      activation: (trace, factor) => this.pulses?.launch(trace, "thin", this.lastT, { speedFactor: factor, force: true, boost: 1.1 }),
       ambient: () => {
         if (!this.pulses || !this.set) return;
         this.pulses.ambientEnabled = true;
         const f = this.set.feeders[Math.floor(this.rng.next() * this.set.feeders.length)];
-        this.pulses.launch(f, "long", this.lastT, { force: true });
+        if (f) this.pulses.launch(f, "long", this.lastT, { force: true });
       },
       peak: (on) => {
         this.energy.peakWindow = on;
@@ -302,9 +355,30 @@ export class HeroCoreEngine {
   // ---------------------------------------------------------------------------------------------
 
   private observe() {
-    const ro = new ResizeObserver(() => this.relayout());
+    let resizeTimer = 0;
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => this.relayout(), RESIZE_DEBOUNCE_MS);
+    });
     ro.observe(this.el.stage);
-    this.cleanups.push(() => ro.disconnect());
+    this.cleanups.push(() => {
+      ro.disconnect();
+      window.clearTimeout(resizeTimer);
+    });
+
+    // Troca só de densidade de pixels (outro monitor): o ResizeObserver não dispara.
+    let mq: MediaQueryList | null = null;
+    const watchDpr = () => {
+      mq?.removeEventListener("change", onDpr);
+      mq = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      mq.addEventListener("change", onDpr);
+    };
+    const onDpr = () => {
+      this.relayout();
+      watchDpr();
+    };
+    watchDpr();
+    this.cleanups.push(() => mq?.removeEventListener("change", onDpr));
 
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -372,15 +446,16 @@ export class HeroCoreEngine {
     // A intro só começa quando o palco está visível e a logo pronta (WebGL ou fallback decidido).
     if (!heroCoreStore.started) {
       const waited = nowMs - this.readyAt;
-      const ready = this.mode !== "pending" && (this.mode === "fallback" || this.webglFirstFrame || waited > C.quality.webglWaitMs);
+      const ready = this.mode === "fallback" || this.webglFirstFrame || (this.mode === "webgl" && !!this.scene);
       if (ready || waited > C.quality.webglWaitMs) heroCoreStore.startIntro(nowMs);
       else {
-        this.renderFrame(0, 0);
+        this.renderFrame(0);
         return;
       }
     }
     const t = heroCoreStore.introTime(nowMs) ?? 0;
     let dt = this.lastNow ? (nowMs - this.lastNow) / 1000 : 0;
+    const interval = dt;
     const gap = dt > 0.5;
     if (gap) {
       // voltou depois de pausa: pulsos em trânsito não "teleportam" — saem; a energia continua
@@ -393,8 +468,8 @@ export class HeroCoreEngine {
     this.advanceIntro(t, gap);
     this.lastT = t;
     this.operate(t, dt);
-    this.renderFrame(t, dt);
-    this.monitorQuality(nowMs, dt);
+    this.renderFrame(t);
+    this.monitorQuality(nowMs, gap ? 0 : interval, performance.now() - nowMs);
   };
 
   private advanceIntro(t: number, silent: boolean) {
@@ -414,40 +489,15 @@ export class HeroCoreEngine {
 
   private operate(t: number, dt: number) {
     const pulses = this.pulses;
-    const set = this.set;
-    if (!pulses || !set) return;
+    if (!pulses || !this.set) return;
     pulses.rateFactor = this.params.rateFactor;
     if (this.introDone) pulses.ambientEnabled = true;
     if (t >= C.timeline.ambientStart) pulses.emit(t);
-    pulses.update(dt, t);
+    pulses.update(dt);
     this.energy.update(t);
+    this.applyReduce(t);
     if (t < C.timeline.end) return;
-    const op = C.operation;
-    if (!this.nextWaveAt) this.nextWaveAt = t + this.rng.range(op.waveEveryS[0], op.waveEveryS[1]);
-    if (!this.nextBurstAt) this.nextBurstAt = t + this.rng.range(op.dataBurstEveryS[0], op.dataBurstEveryS[1]);
-    if (!this.nextRenewAt) this.nextRenewAt = t + this.rng.range(op.renewEveryS[0], op.renewEveryS[1]);
-    if (t >= this.nextWaveAt) {
-      this.nextWaveAt = t + this.rng.range(op.waveEveryS[0], op.waveEveryS[1]);
-      const sides = (["left", "right", "top", "bottom"] as Edge[]).filter((s) => s !== this.lastWaveSide && set.feeders.some((f) => f.side === s));
-      const side = sides[Math.floor(this.rng.next() * sides.length)];
-      if (side) {
-        this.lastWaveSide = side;
-        // uma família (barramento, se houver) daquele lado
-        const fam = set.feeders.filter((f) => f.side === side);
-        const bus = fam.find((f) => f.busId)?.busId;
-        for (const f of bus ? fam.filter((x) => x.busId === bus) : fam) pulses.launch(f, "wave", t);
-      }
-    }
-    if (t >= this.nextBurstAt) {
-      this.nextBurstAt = t + this.rng.range(op.dataBurstEveryS[0], op.dataBurstEveryS[1]);
-      const n = this.rng.next() < 0.5 ? 1 : 2;
-      const used = new Set<Edge>();
-      for (let i = 0; i < n; i++) {
-        const options = set.feeders.filter((f) => !used.has(f.side));
-        const f = options[Math.floor(this.rng.next() * options.length)];
-        if (f && pulses.launch(f, "data", t)) used.add(f.side);
-      }
-    }
+    if (!this.nextRenewAt) this.nextRenewAt = t + this.rng.range(C.operation.renewEveryS[0], C.operation.renewEveryS[1]);
     this.renew(t);
   }
 
@@ -456,7 +506,7 @@ export class HeroCoreEngine {
     const set = this.set;
     const layout = this.layout;
     const pulses = this.pulses;
-    if (!set || !layout || !pulses || this.quality === "reduced") return;
+    if (!set || !layout || !pulses || this.quality === "reduced" || this.reduce) return;
     const op = C.operation;
     if (this.renewal) {
       const r = this.renewal;
@@ -468,12 +518,16 @@ export class HeroCoreEngine {
           this.retracts.delete(r.oldId);
           if (r.next) {
             const idx = set.traces.findIndex((x) => x.id === r.oldId);
-            const traces = [...set.traces];
-            traces[idx] = r.next;
-            this.set = { ...set, traces, secondaries: traces.filter((x) => x.kind === "secondary") };
-            this.traceLayer.replace(r.oldId, r.next);
-            pulses.setCircuits(this.set);
-            this.drawOverride.set(r.next.id, 0);
+            if (idx >= 0) {
+              const traces = [...set.traces];
+              traces[idx] = r.next;
+              this.set = { ...set, traces, secondaries: traces.filter((x) => x.kind === "secondary") };
+              this.traceLayer.replace(r.oldId, r.next);
+              pulses.setCircuits(this.set);
+              this.drawOverride.set(r.next.id, 0);
+              // só agora a renovação vale para remount/resize (antes era gravada no início do recolhimento)
+              heroCoreStore.renewals.set(r.slot, r.gen);
+            }
           }
           this.renewal = { ...r, phase: "in", start: t };
         }
@@ -498,21 +552,19 @@ export class HeroCoreEngine {
     const gen = (heroCoreStore.renewals.get(old.slot) ?? 0) + 1;
     const next = renewSecondary(set, layout, old.slot, gen);
     if (!next) return;
-    heroCoreStore.renewals.set(old.slot, gen);
     this.renewLog.push(t);
-    this.renewal = { slot: old.slot, oldId: old.id, phase: "out", start: t, next };
+    this.renewal = { slot: old.slot, oldId: old.id, phase: "out", start: t, gen, next };
   }
 
   private onArrival(e: ArrivalEvent) {
     const port = e.trace.port;
     if (!port) return;
-    heroCoreStore.transmissions++;
     const t = this.lastT;
-    const isWave = e.type === "wave";
-    const peak = this.energy.peakWindow;
+    // Na janela de pico da ativação, as chegadas escalonadas acendem o contorno com força (limite 40 %).
+    const peak = this.energy.peakWindow && e.boost > 1;
     this.energy.arrive(port.id, t, {
-      peakScale: peak && isWave ? 2.0 / pick(C.contour.peakHdr, this.layout?.device ?? "desktop") : isWave ? 0.8 : e.boost,
-      force: peak && isWave,
+      peakScale: peak ? 1.0 : e.boost,
+      force: peak,
       allowNameSweep: this.introDone && regionKeyOf(port) === "name",
     });
   }
@@ -524,17 +576,16 @@ export class HeroCoreEngine {
   private renderOnce() {
     const t = heroCoreStore.introTime(performance.now());
     if (this.opts.reducedMotion) this.renderStatic();
-    else this.renderFrame(t ?? 0, 0);
+    else this.renderFrame(t ?? 0);
   }
 
   private renderStatic() {
     this.params = energizedParams();
     this.introDone = true;
-    this.renderFrame(C.timeline.end, 0, true);
+    this.renderFrame(C.timeline.end, true);
   }
 
-  private renderFrame(t: number, dt: number, still = false) {
-    void dt;
+  private renderFrame(t: number, still = false) {
     const set = this.set;
     const layout = this.layout;
     if (!set || !layout) return;
@@ -577,44 +628,101 @@ export class HeroCoreEngine {
 
   private lastFallbackKey = "";
   private applyFallbackLogo(p: IntroParams) {
-    const key = `${p.kWhite.toFixed(3)}|${p.kGreen.toFixed(3)}|${p.kName.toFixed(3)}|${p.rimGreen.toFixed(2)}`;
+    // Camada colorida sobre a escura com opacidade k^2,2: a MESMA mistura do shader WebGL (sem o
+    // vetor do SSR ficar mais claro que o 3D e "piscar" na troca — revisão de arte P1.2).
+    const kw = Math.pow(p.kWhite, 2.2);
+    const kg = Math.pow(p.kGreen, 2.2);
+    const kn = Math.pow(p.kName, 2.2);
+    const key = `${kw.toFixed(4)}|${kg.toFixed(4)}|${kn.toFixed(4)}|${p.rimGreen.toFixed(2)}`;
     if (key === this.lastFallbackKey) return;
     this.lastFallbackKey = key;
     const s = this.el.logoBox.style;
-    s.setProperty("--hc-k-white", p.kWhite.toFixed(3));
-    s.setProperty("--hc-k-green", p.kGreen.toFixed(3));
-    s.setProperty("--hc-k-name", p.kName.toFixed(3));
+    s.setProperty("--hc-k-white", kw.toFixed(4));
+    s.setProperty("--hc-k-green", kg.toFixed(4));
+    s.setProperty("--hc-k-name", kn.toFixed(4));
     // Rim visível no apagado; some conforme a face acende.
     s.setProperty("--hc-rim", (0.28 * Math.min(1, p.rimGreen / C.states.dormant.rimGreen) * (1 - p.kWhite)).toFixed(3));
   }
 
-  private monitorQuality(nowMs: number, dt: number) {
-    if (dt <= 0) return;
+  /**
+   * Qualidade adaptativa (Seção 7.3, revisão técnica item 4): janela de 2 s. Lento = intervalo médio
+   * acima de 22 ms E não é uma tela travada a 30 Hz (intervalo estável perto de 33,3 ms com pouco
+   * trabalho nosso — economia de energia não é lentidão). Três janelas lentas → desce UM nível.
+   */
+  private monitorQuality(nowMs: number, interval: number, workMs: number) {
+    if (interval <= 0) return;
     if (!this.winStart) {
       this.winStart = nowMs;
       this.winFrames = 0;
-      this.winTime = 0;
+      this.winInterval = 0;
+      this.winInterval2 = 0;
+      this.winWork = 0;
       return;
     }
+    const ms = interval * 1000;
     this.winFrames++;
-    this.winTime += dt;
+    this.winInterval += ms;
+    this.winInterval2 += ms * ms;
+    this.winWork += workMs;
     if (nowMs - this.winStart < C.quality.windowMs) return;
-    const avgMs = (this.winTime / Math.max(1, this.winFrames)) * 1000;
+    const n = Math.max(1, this.winFrames);
+    const avg = this.winInterval / n;
+    const jitter = Math.sqrt(Math.max(0, this.winInterval2 / n - avg * avg));
+    this.workMs = this.winWork / n;
     this.fps = this.winFrames / ((nowMs - this.winStart) / 1000);
     this.winStart = nowMs;
     this.winFrames = 0;
-    this.winTime = 0;
-    if (avgMs > C.quality.downgradeFrameMs) this.slowWindows++;
+    this.winInterval = 0;
+    this.winInterval2 = 0;
+    this.winWork = 0;
+    const q = C.quality;
+    const vsyncLocked = Math.abs(avg - q.vsyncLockedMs) < q.vsyncToleranceMs && jitter < q.vsyncJitterMs && this.workMs < q.downgradeFrameMs / 2;
+    if (avg > q.downgradeFrameMs && !vsyncLocked) this.slowWindows++;
     else this.slowWindows = 0;
-    if (this.slowWindows >= C.quality.windowsToDowngrade && this.quality !== "reduced") {
+    if (this.slowWindows >= q.windowsToDowngrade && this.quality !== "reduced") {
       this.slowWindows = 0;
       const next = heroCoreStore.downgradeQuality();
-      if (next && next !== this.quality) {
-        this.quality = next;
-        this.scene?.setQuality(next, this.dpr());
-        this.relayout(true);
-      }
+      if (next && next !== this.quality) this.downgradeTo(next);
     }
+  }
+
+  /**
+   * Rebaixa a qualidade SEM regenerar tudo num quadro: DPR/limites mudam na hora; no nível reduzido
+   * as trilhas que saem (30 %, secundárias primeiro) recolhem em 600 ms antes de o conjunto reduzido
+   * assumir. O ambiente (PMREM) da logo continua — trocar a iluminação no meio da visita "piscaria".
+   */
+  private downgradeTo(next: QualityLevel) {
+    this.quality = next;
+    const layout = this.layout;
+    const set = this.set;
+    this.energy.reducedQuality = next === "reduced";
+    this.scene?.setQuality(next);
+    this.resizeCanvases();
+    if (!layout || !set || !this.pulses) return;
+    const limits = resolvePulseLimits(layout.device, layout.viewportW, next);
+    this.pulses.setParams({ device: layout.device, maxConcurrent: limits.max, ratePerS: limits.rate, quality: next });
+    if (next === "reduced") {
+      const reduced = subsetCircuits(set, C.quality.reducedTraceFraction);
+      const keep = new Set(reduced.traces.map((t) => t.id));
+      const removed = set.traces.filter((t) => !keep.has(t.id)).map((t) => t.id);
+      this.renewal = null;
+      this.reduce = { next: reduced, removed, start: this.lastT };
+    }
+  }
+
+  private applyReduce(t: number) {
+    const r = this.reduce;
+    if (!r) return;
+    const k = Math.min(1, (t - r.start) / (C.operation.renewOutMs / 1000));
+    for (const id of r.removed) this.retracts.set(id, k * k);
+    if (k < 1) return;
+    for (const id of r.removed) this.retracts.delete(id);
+    this.reduce = null;
+    this.set = r.next;
+    this.energy.registerPorts(r.next.feeders.map((f) => f.port!).filter(Boolean));
+    this.pulses?.setCircuits(r.next);
+    if (this.layout) this.traceLayer.build(r.next, this.layout);
+    this.scene?.resize(this.layout!, this.dpr());
   }
 
   debug(): HeroCoreDebug {
@@ -627,15 +735,17 @@ export class HeroCoreEngine {
       t: heroCoreStore.introTime(performance.now()),
       activePulses: this.pulses?.pool.activeCount ?? 0,
       poolAllocated: this.pulses?.pool.allocated ?? 0,
-      activeWaves: this.pulses?.waves.activeCount ?? 0,
       contourPulses: contour,
       emitted: this.pulses?.emitted ?? 0,
+      emittedBySide: { ...(this.pulses?.emittedBySide ?? {}) },
       arrivals: this.pulses?.arrivals ?? 0,
       frames: this.frames,
       running: this.running,
       traces: this.set?.traces.length ?? 0,
+      feeders: this.set?.feeders.length ?? 0,
       renewals: [...heroCoreStore.renewals.values()].reduce((a, b) => a + b, 0),
       fps: Math.round(this.fps),
+      workMs: Math.round(this.workMs * 100) / 100,
     };
   }
 }

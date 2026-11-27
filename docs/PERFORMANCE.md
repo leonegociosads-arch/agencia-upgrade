@@ -385,7 +385,8 @@ O que mudou:
 - **Logo em partículas no toque:** o motor 3D (~480 KB) não monta mais no carregamento do celular/tablet. Até o
   primeiro gesto (toque, rolagem, roda, tecla) aparece uma prévia estática da MESMA nuvem em repouso, uma imagem
   de ~26 KB gerada uma vez por `scripts/generate-logo-particles-preview.mjs` e servida pela CSS (nenhum
-  JavaScript). O efeito interativo assume por cima no primeiro gesto; a prévia some só depois do 1º quadro
+  JavaScript). *(26/11/2026: a Hero UPGRADE CORE substituiu a logo em partículas na Home; a prévia e o
+  script foram removidos por não terem mais uso.)* O efeito interativo assume por cima no primeiro gesto; a prévia some só depois do 1º quadro
   WebGL. Computador: inalterado (`requestIdleCallback` com `timeout` de 1,5 s, efeito monta sozinho).
 - **Cartas do Builder:** nenhuma é mais `loading="lazy"`; a carta que abre no centro do carrossel do celular
   (Tráfego) baixa com `fetchPriority="high"`.

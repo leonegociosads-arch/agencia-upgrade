@@ -15,7 +15,6 @@ const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3
 const HEAD = hex(C.pulse.colors.head);
 const CORE = hex(C.pulse.colors.core);
 const BODY = hex(C.pulse.colors.body);
-const LIT = hex(C.trace.colorLit);
 const RESID = hex(C.trace.residualColor);
 
 function rgba(c: RGB, a: number) {
@@ -89,33 +88,14 @@ export class PulseCanvas {
     ctx.lineCap = "butt";
     ctx.lineJoin = "round";
     this.drawn = 0;
-    // 1) Ondas de ativação: acendem a trilha (#0C5C33) e voltam à cor base com τ = 1400 ms.
-    const tau = C.pulse.wave.decayTauMs / 1000;
-    const lw = pick(C.trace.widthLitPx, this.device);
-    system.waves.forEachActive((w) => {
-      const path = w.trace?.path;
-      if (!path) return;
-      const front = Math.min(w.s, path.length);
-      const chunk = 10;
-      for (let s = 0; s < front; s += chunk) {
-        const s1 = Math.min(front, s + chunk);
-        const passedAt = w.launchedAt + (s + s1) / 2 / w.speed;
-        const a = Math.exp(-(now - passedAt) / tau) * Math.min(1, w.boost);
-        if (a < 0.02) continue;
-        this.stroke(path, s, s1, rgba(LIT, a), lw);
-      }
-      if (w.s < path.length) {
-        this.stroke(path, Math.max(0, front - C.pulse.wave.frontPx), front, rgba(HEAD, C.pulse.wave.headAlpha), lw);
-      }
-    });
-    // 2) Pulsos
+    // 1) Pulsos
     const bw = pick(C.pulse.bodyWidthPx, this.device);
     system.pool.forEachActive((p) => {
       if (!p.trace) return;
       this.drawPulse(p, p.trace.path, energy, bw);
       this.drawn++;
     });
-    // 3) Cabeças com brilho aditivo
+    // 2) Cabeças com brilho aditivo
     ctx.globalCompositeOperation = "lighter";
     system.pool.forEachActive((p) => {
       if (!p.trace) return;

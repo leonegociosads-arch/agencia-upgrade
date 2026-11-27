@@ -13,7 +13,7 @@ import type { Rng } from "../circuits/prng";
 
 const C = HERO_CORE_CONFIG;
 
-export const MAX_CONTOUR_PULSES = 16;
+export const MAX_CONTOUR_PULSES = 20;
 
 export interface ContourPulse {
   active: boolean;
@@ -41,6 +41,8 @@ export interface PortHot {
   /** Pico de chegada (0–1) já com o envelope de ataque/queda. */
   spike: number;
   spikeAt: number;
+  /** Última chegada (s): só portas alimentadas há pouco "respiram". */
+  lastArrival: number;
   period: number;
   phase: number;
   fed: boolean;
@@ -70,6 +72,8 @@ export class LogoEnergy {
   /** Pico permitido de fração acesa (0,22 em operação; 0,60 no pico da ativação). */
   peakWindow = false;
   reducedQuality = false;
+  /** Próxima luz viajando longe pelo contorno (4–7 s, sorteado). */
+  private nextTravelAt = 0;
 
   constructor(private readonly rng: Rng) {
     const geo = getLogoGeometry();
@@ -83,11 +87,13 @@ export class LogoEnergy {
     }
   }
 
+  /** Sincroniza as portas com o conjunto atual (as que sumiram no resize saem; as demais mantêm o estado). */
   registerPorts(ports: ResolvedPort[]) {
+    const ids = new Set(ports.map((p) => p.id));
+    for (const id of [...this.ports.keys()]) if (!ids.has(id)) this.ports.delete(id);
     for (const port of ports) {
       const existing = this.ports.get(port.id);
       if (existing) {
-        // mesma porta com outra aproximação (troca desktop ↔ celular): atualiza o ponto
         if (existing.port.x !== port.x || existing.port.y !== port.y) existing.port = port;
         continue;
       }
@@ -96,6 +102,7 @@ export class LogoEnergy {
         port,
         spike: 0,
         spikeAt: -99,
+        lastArrival: -99,
         period: this.rng.range(C.portIdle.periodMinS, C.portIdle.periodMaxS),
         phase: this.rng.range(0, Math.PI * 2),
         fed: true,
@@ -103,18 +110,22 @@ export class LogoEnergy {
     }
   }
 
-  /** Velocidade, comprimento e pico atuais (dependem da escala/aparelho/qualidade). */
-  private pulseSpec(contour: EnergyContourData) {
+  /** Velocidade, comprimento, alcance e pico (dependem da escala/aparelho/qualidade e do tipo). */
+  private pulseSpec(contour: EnergyContourData, local: boolean) {
     const speed = pick(C.contour.speedPxS, this.device) / this.pxPerRef;
     const perimeterPx = contour.length * this.pxPerRef;
-    const lengthPx = Math.min(pick(C.contour.pulseMaxPx, this.device), Math.max(pick(C.contour.pulseMinPx, this.device), C.contour.pulseFraction * perimeterPx));
     const peak = this.reducedQuality ? C.contour.peakHdrReduced : pick(C.contour.peakHdr, this.device);
-    return { speed, length: lengthPx / this.pxPerRef, peak };
+    if (local) {
+      const [l0, l1] = C.contour.local.lengthPx;
+      return { speed, length: this.rng.range(l0, l1) / this.pxPerRef, peak: peak * C.contour.local.peakScale, travel: C.contour.local.travelFraction };
+    }
+    const lengthPx = Math.min(pick(C.contour.pulseMaxPx, this.device), Math.max(pick(C.contour.pulseMinPx, this.device), C.contour.pulseFraction * perimeterPx));
+    return { speed, length: lengthPx / this.pxPerRef, peak, travel: C.contour.travelFraction };
   }
 
   private travelingGroups(now: number): Set<string> {
     const groups = new Set<string>();
-    for (const p of this.pulses) if (p.active && this.travel(p, now) < p.maxTravel) groups.add(p.group);
+    for (const p of this.pulses) if (p.active && !p.group.endsWith(":local") && this.travel(p, now) < p.maxTravel) groups.add(p.group);
     return groups;
   }
 
@@ -122,13 +133,18 @@ export class LogoEnergy {
     return Math.min(p.maxTravel, (now - p.start) * p.speed);
   }
 
-  /** Pulso de luz nascendo em `s0`, para os DOIS lados (Seção 5: "da porta para os dois lados"). */
-  spawnBoth(contourIndex: number, s0: number, now: number, group: string, peakScale = 1, force = false): boolean {
+  /**
+   * Pulso de luz nascendo em `s0`, para os DOIS lados (Seção 5: "da porta para os dois lados").
+   * `local` = lampejo curto em volta da porta (toda chegada); senão, luz viajando longe.
+   */
+  spawnBoth(contourIndex: number, s0: number, now: number, group: string, peakScale = 1, force = false, local = false): boolean {
     if (contourIndex < 0) return false;
-    const groups = this.travelingGroups(now);
-    if (!force && !this.peakWindow && !groups.has(group) && groups.size >= C.contour.maxRegionsTraveling) return false;
+    if (!local) {
+      const groups = this.travelingGroups(now);
+      if (!force && !this.peakWindow && !groups.has(group) && groups.size >= C.contour.maxRegionsTraveling) return false;
+    }
     const contour = this.contours[contourIndex];
-    const spec = this.pulseSpec(contour);
+    const spec = this.pulseSpec(contour, local);
     // Limite contra neon uniforme vale SEMPRE (inclusive no pico: 60 %), contando o par que vai nascer.
     if (this.litFraction(now, 2 * spec.length) > (this.peakWindow ? C.contour.maxLitFraction.peak : C.contour.maxLitFraction.operation)) return false;
     const kind = sampleKindAt(contour, s0);
@@ -143,10 +159,10 @@ export class LogoEnergy {
       slot.start = now;
       slot.speed = spec.speed;
       slot.length = spec.length;
-      slot.maxTravel = C.contour.travelFraction * contour.length;
+      slot.maxTravel = spec.travel * contour.length;
       slot.peak = spec.peak * peakScale;
       slot.tone = kind === "white" ? 0 : 1;
-      slot.group = group;
+      slot.group = local ? `${group}:local` : group;
       spawned++;
     }
     return spawned > 0;
@@ -158,6 +174,7 @@ export class LogoEnergy {
     if (!hot) return;
     hot.spike = 1;
     hot.spikeAt = now;
+    hot.lastArrival = now;
     const region = regionKeyOf(hot.port);
     this.bump(region, now);
     if (region === "name") {
@@ -165,7 +182,16 @@ export class LogoEnergy {
       return; // nome: sem luz viajando pelas letras
     }
     const ci = this.contours.findIndex((c) => c.id === hot.port.contourId);
-    this.spawnBoth(ci, hot.port.contourS, now, `${ci}:${region}`, opts.peakScale ?? 1, opts.force ?? false);
+    const group = `${ci}:${region}`;
+    // P0.4: a luz longa viaja só de vez em quando (e no pico da ativação); toda chegada tem o lampejo local.
+    const [e0, e1] = C.contour.travelEveryS;
+    if (this.nextTravelAt === 0) this.nextTravelAt = now + this.rng.range(e0, e1) * this.rng.next();
+    const travel = opts.force || this.peakWindow || now >= this.nextTravelAt;
+    if (travel && this.spawnBoth(ci, hot.port.contourS, now, group, opts.peakScale ?? 1, opts.force ?? false)) {
+      if (!this.peakWindow && !opts.force) this.nextTravelAt = now + this.rng.range(e0, e1);
+      return;
+    }
+    this.spawnBoth(ci, hot.port.contourS, now, group, opts.peakScale ?? 1, false, true);
   }
 
   startNameSweep(now: number) {
@@ -197,7 +223,9 @@ export class LogoEnergy {
 
   /** Intensidade do ponto quente (base respirando + pico de chegada). `activation` 0–1. */
   hotIntensity(hot: PortHot, now: number, activation: number, breathing: boolean): number {
-    const idle = C.portIdle.intensity + (breathing ? C.portIdle.breathe * Math.sin((2 * Math.PI * now) / hot.period + hot.phase) : 0);
+    // só respira a porta que recebeu pulso há pouco (as outras ficam quase apagadas, sem "estrelinha")
+    const recent = now - hot.lastArrival < C.portIdle.recentS;
+    const idle = C.portIdle.intensity + (breathing && recent ? C.portIdle.breathe * Math.sin((2 * Math.PI * now) / hot.period + hot.phase) : 0);
     const dt = now - hot.spikeAt;
     let spike = 0;
     const atk = C.arrival.hotAttackMs / 1000;
@@ -282,8 +310,11 @@ export class LogoEnergy {
   reset() {
     for (const p of this.pulses) p.active = false;
     this.pendingJumps.length = 0;
+    this.nextTravelAt = 0;
   }
 }
+
+const FRONT_SOFT = C.contour.frontSoftness;
 
 export function pulseIntensity(p: ContourPulse, s: number, now: number, perimeter: number, tau: number, fadeS: number): number {
   const age = now - p.start;
@@ -297,10 +328,13 @@ export function pulseIntensity(p: ContourPulse, s: number, now: number, perimete
   let fade = 1;
   const tEnd = p.maxTravel / p.speed;
   if (age > tEnd) fade = Math.max(0, 1 - (age - tEnd) / fadeS);
-  // frente suave de ~2 ref px; corpo do pulso; depois rastro exponencial no tempo (τ)
+  // P2.3: frente que SOBE suave (sem borda dura de "neon"), corpo, depois rastro exponencial (τ).
+  // A mesma fórmula está no shader das faixas de contorno (`logoScene.ts`).
   let v: number;
-  if (d <= p.length) v = 1 - 0.35 * (d / p.length);
-  else v = 0.65 * Math.exp(-((d - p.length) / p.speed) / tau);
+  if (d <= p.length) {
+    const f = Math.min(1, d / Math.max(1e-6, FRONT_SOFT * p.length));
+    v = (1 - 0.35 * (d / p.length)) * f * f * (3 - 2 * f);
+  } else v = 0.65 * Math.exp(-((d - p.length) / p.speed) / tau);
   return v * p.peak * fade;
 }
 

@@ -1,8 +1,7 @@
 /**
  * Geometria DERIVADA da logo vetorial fiel (`upgradeLogoPaths.ts`), em ref px (Y para baixo):
  * - polígonos densos de cada região (para inclusão e para as Shapes 3D);
- * - as 15 portas da direção de arte (Seção 2.5), encaixadas no contorno real por raio na direção de
- *   aproximação (o último segmento da trilha toca o contorno exatamente no 1º contato);
+ * - (as portas não são mais fixas: o gerador as abre por faixa do contorno — `circuits/ports.ts`);
  * - contornos de energia com comprimento acumulado e a região de cada amostra (branca/verde/petróleo).
  *
  * Tudo puro (sem DOM/Three): roda no servidor, no teste e no navegador. Calculado uma vez (memo).
@@ -15,43 +14,10 @@ import {
   type LogoRegionId,
 } from "./upgradeLogoPaths";
 import { pointInPolygon, sampleSvgPath, type Pt } from "./svgPath";
+import type { Approach } from "../config/heroCoreConfig";
 
-export type Approach = "fromLeft" | "fromRight" | "fromTop" | "fromBottom";
-export type PortId =
-  | "L-top"
-  | "L-slope"
-  | "L-edge34"
-  | "L-edge52"
-  | "L-curve"
-  | "R-apex"
-  | "R-slope"
-  | "R-edge156"
-  | "R-edge364"
-  | "R-edge548"
-  | "R-curve"
-  | "N-left"
-  | "N-right"
-  | "N-bot1"
-  | "N-bot2";
-
-/** Tabela da Seção 2.5 (u, v normalizados na caixa do conjunto; aproximação padrão). */
-export const PORT_TABLE: Record<PortId, { u: number; v: number; approach: Approach }> = {
-  "L-top": { u: 0.136, v: 0.2, approach: "fromLeft" },
-  "L-slope": { u: 0.263, v: 0.242, approach: "fromTop" },
-  "L-edge34": { u: 0.131, v: 0.34, approach: "fromLeft" },
-  "L-edge52": { u: 0.131, v: 0.523, approach: "fromLeft" },
-  "L-curve": { u: 0.222, v: 0.731, approach: "fromLeft" },
-  "R-apex": { u: 0.94, v: 0.001, approach: "fromRight" },
-  "R-slope": { u: 0.786, v: 0.073, approach: "fromTop" },
-  "R-edge156": { u: 0.943, v: 0.156, approach: "fromRight" },
-  "R-edge364": { u: 0.943, v: 0.364, approach: "fromRight" },
-  "R-edge548": { u: 0.943, v: 0.548, approach: "fromRight" },
-  "R-curve": { u: 0.892, v: 0.688, approach: "fromRight" },
-  "N-left": { u: 0, v: 0.949, approach: "fromLeft" },
-  "N-right": { u: 1, v: 0.949, approach: "fromRight" },
-  "N-bot1": { u: 0.181, v: 1, approach: "fromBottom" },
-  "N-bot2": { u: 0.819, v: 1, approach: "fromBottom" },
-};
+/** Identificador de porta: `<faixa>-<índice da linha da grade>` (ex.: "Lw-31"). */
+export type PortId = string;
 
 export type EnergyKind = "white" | "green" | "petrol" | "name";
 
@@ -89,7 +55,6 @@ export interface EnergyContourData {
 
 export interface LogoGeometry {
   readonly regions: RegionPolygon[];
-  readonly ports: Record<PortId, ResolvedPort>;
   readonly contours: EnergyContourData[];
   /** Amostras (índices) do contorno do corpo que ficam na borda do corte verde. */
   readonly cutSamples: { body: number[]; upperTargetS: number };
@@ -97,6 +62,15 @@ export interface LogoGeometry {
 }
 
 let memo: LogoGeometry | null = null;
+
+/** Tipo de energia de uma região (petróleo nunca acende). */
+export function energyKindOf(id: LogoRegionId | null): EnergyKind {
+  if (!id) return "petrol";
+  if (id === "symbol-left-white") return "white";
+  if (id === "symbol-wedge-petrol") return "petrol";
+  if (id.startsWith("letter-")) return "name";
+  return "green";
+}
 
 export function getLogoGeometry(): LogoGeometry {
   if (memo) return memo;
@@ -116,13 +90,7 @@ export function getLogoGeometry(): LogoGeometry {
     return null;
   };
 
-  const kindOf = (id: LogoRegionId | null): EnergyKind => {
-    if (!id) return "petrol";
-    if (id === "symbol-left-white") return "white";
-    if (id === "symbol-wedge-petrol") return "petrol";
-    if (id.startsWith("letter-")) return "name";
-    return "green";
-  };
+  const kindOf = energyKindOf;
 
   const contours: EnergyContourData[] = UPGRADE_ENERGY_CONTOURS.filter((c) => c.role === "outline").map((c) => {
     const pts = Float64Array.from(c.points);
@@ -153,20 +121,6 @@ export function getLogoGeometry(): LogoGeometry {
   });
 
   const b = UPGRADE_LOGO_FRAME.logoBounds;
-  const allOuter = regions.map((r) => r.outer);
-
-  const ports = {} as Record<PortId, ResolvedPort>;
-  for (const id of Object.keys(PORT_TABLE) as PortId[]) {
-    const spec = PORT_TABLE[id];
-    const tx = b.minX + spec.u * b.width;
-    const ty = b.minY + spec.v * b.height;
-    let hit = castRay(spec.approach, spec.approach === "fromLeft" || spec.approach === "fromRight" ? ty : tx, allOuter);
-    // Tolerância: o 1º contato precisa ficar perto do alvo da tabela (±2 % da altura do conjunto).
-    if (!hit || Math.hypot(hit[0] - tx, hit[1] - ty) > 0.02 * b.height) hit = nearestContourPoint(tx, ty, contours);
-    const regionId = nearestRegion(hit[0], hit[1], spec.approach, regionAt) ?? "symbol-left-white";
-    const { contourId, s } = nearestOnContours(hit[0], hit[1], contours);
-    ports[id] = { id, approach: spec.approach, x: hit[0], y: hit[1], regionId, kind: kindOf(regionId), contourId, contourS: s };
-  }
 
   // Borda do corte na peça verde inferior: amostras do contorno do corpo entre os dois lados do corte.
   const body = contours.find((c) => c.id === "symbol-body-outline");
@@ -191,65 +145,8 @@ export function getLogoGeometry(): LogoGeometry {
     upperTargetS = nearestOnContours(800, 450, [upper]).s;
   }
 
-  memo = { regions, ports, contours, cutSamples: { body: cutBody, upperTargetS }, bounds: b };
+  memo = { regions, contours, cutSamples: { body: cutBody, upperTargetS }, bounds: b };
   return memo;
-}
-
-const approachMemo = new Map<string, ResolvedPort>();
-
-/**
- * A mesma porta com outra direção de aproximação (ex.: `R-apex` vem pela direita no desktop e por
- * cima no celular, Seção 2.7). Reencaixa no 1º contato do raio na nova direção.
- */
-export function resolvePortForApproach(id: PortId, approach: Approach): ResolvedPort {
-  const geo = getLogoGeometry();
-  const base = geo.ports[id];
-  if (base.approach === approach) return base;
-  const key = `${id}:${approach}`;
-  const cached = approachMemo.get(key);
-  if (cached) return cached;
-  const polys = geo.regions.map((r) => r.outer);
-  const horizontal = approach === "fromLeft" || approach === "fromRight";
-  const hit = castRay(approach, horizontal ? base.y : base.x, polys) ?? [base.x, base.y];
-  const { contourId, s } = nearestOnContours(hit[0], hit[1], geo.contours);
-  const resolved: ResolvedPort = { ...base, approach, x: hit[0], y: hit[1], contourId, contourS: s };
-  approachMemo.set(key, resolved);
-  return resolved;
-}
-
-function castRay(approach: Approach, coord: number, polys: Pt[][]): Pt | null {
-  let best: Pt | null = null;
-  for (const poly of polys) {
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const [x1, y1] = poly[j];
-      const [x2, y2] = poly[i];
-      if (approach === "fromLeft" || approach === "fromRight") {
-        if ((y1 > coord) === (y2 > coord)) continue;
-        const x = x1 + ((coord - y1) * (x2 - x1)) / (y2 - y1);
-        if (!best || (approach === "fromLeft" ? x < best[0] : x > best[0])) best = [x, coord];
-      } else {
-        if ((x1 > coord) === (x2 > coord)) continue;
-        const y = y1 + ((coord - x1) * (y2 - y1)) / (x2 - x1);
-        if (!best || (approach === "fromTop" ? y < best[1] : y > best[1])) best = [coord, y];
-      }
-    }
-  }
-  return best;
-}
-
-function nearestContourPoint(x: number, y: number, contours: EnergyContourData[]): Pt {
-  let best: Pt = [x, y];
-  let bestD = Infinity;
-  for (const c of contours) {
-    for (let i = 0; i < c.points.length; i += 2) {
-      const d = Math.hypot(c.points[i] - x, c.points[i + 1] - y);
-      if (d < bestD) {
-        bestD = d;
-        best = [c.points[i], c.points[i + 1]];
-      }
-    }
-  }
-  return best;
 }
 
 export function nearestOnContours(x: number, y: number, contours: EnergyContourData[]): { contourId: string; s: number; index: number } {
@@ -265,17 +162,6 @@ export function nearestOnContours(x: number, y: number, contours: EnergyContourD
     }
   }
   return best;
-}
-
-function nearestRegion(x: number, y: number, approach: Approach, regionAt: (x: number, y: number) => LogoRegionId | null): LogoRegionId | null {
-  // Um passo para dentro, no sentido da aproximação.
-  const step = 3;
-  const [dx, dy] = approach === "fromLeft" ? [1, 0] : approach === "fromRight" ? [-1, 0] : approach === "fromTop" ? [0, 1] : [0, -1];
-  for (let k = 1; k <= 4; k++) {
-    const r = regionAt(x + dx * step * k, y + dy * step * k);
-    if (r) return r;
-  }
-  return null;
 }
 
 /** Ponto no contorno a uma distância de arco `s` (ref px), com volta em contornos fechados. */

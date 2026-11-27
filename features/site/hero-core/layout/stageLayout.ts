@@ -10,9 +10,8 @@ import {
   HERO_CORE_CONFIG,
   pick,
   resolveDeviceClass,
-  resolveFamilyCounts,
+  resolvePortCaps,
   type DeviceClass,
-  type FamilyCounts,
 } from "../config/heroCoreConfig";
 import { UPGRADE_LOGO_FRAME } from "../brand/upgradeLogoPaths";
 
@@ -68,7 +67,8 @@ export interface StageLayout {
   /** Passo da grade P e subgrade P/2. */
   readonly pitch: number;
   readonly sub: number;
-  readonly counts: FamilyCounts;
+  /** Portas (e maior barramento) por faixa de porta neste aparelho. */
+  readonly portCaps: ReadonlyMap<string, { cap: number; bus: number }>;
   readonly silence: Ellipse[];
   readonly indicatorBox: Box;
   readonly indicatorVisible: boolean;
@@ -203,7 +203,7 @@ export function computeStageLayout(input: LayoutInput): StageLayout {
     haloMargin,
     pitch,
     sub: pitch / 2,
-    counts: resolveFamilyCounts(device, viewportW),
+    portCaps: resolvePortCaps(device, viewportW),
     silence,
     indicatorBox,
     indicatorVisible,

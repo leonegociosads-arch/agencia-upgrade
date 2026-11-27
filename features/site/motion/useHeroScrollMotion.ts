@@ -2,7 +2,7 @@
 
 import { useEffect, type RefObject } from "react";
 import { getScrollTrigger } from "@/features/design-system/motion/scrollTrigger";
-import { heroCoreStore } from "../hero-core/state/heroCoreStore";
+import { heroScrollProgress } from "../hero-core/state/heroScrollProgress";
 
 /**
  * Rolagem da Hero (revisado para a UPGRADE CORE, 26/11/2026).
@@ -14,7 +14,7 @@ import { heroCoreStore } from "../hero-core/state/heroCoreStore";
  *
  * O que fica é o ponto de extensão PREPARADO (direção de arte: "preparar, não implementar"): um
  * ScrollTrigger sem animação que publica o progresso de rolagem da seção em
- * `heroCoreStore.scrollProgress`. Uma coreografia futura ligada à rolagem lê esse valor sem tocar no
+ * `heroScrollProgress.value`. Uma coreografia futura ligada à rolagem lê esse valor sem tocar no
  * motor nem no layout. A entrada do texto continua 100% CSS (o H1 é renderizado no SSR).
  */
 export function useHeroScrollMotion(sectionRef: RefObject<HTMLElement | null>) {
@@ -27,7 +27,7 @@ export function useHeroScrollMotion(sectionRef: RefObject<HTMLElement | null>) {
       start: "top top",
       end: "bottom top",
       onUpdate: (self) => {
-        heroCoreStore.scrollProgress = self.progress;
+        heroScrollProgress.value = self.progress;
       },
     });
     return () => trigger.kill();

@@ -6,11 +6,15 @@
  * Rótulos: dormant · transmit · converge · activate · operate. Sub-timelines: intro.traces,
  * intro.logo, intro.contour, intro.name. Pulsos NÃO são tweens: a timeline só agenda lançamentos
  * (calculados de trás para frente a partir da chegada desejada).
+ *
+ * P0.3 (26/11/2026): a onda simultânea da ativação virou CHEGADAS ESCALONADAS — pulsos finos de todos
+ * os lados chegando em horários sorteados dentro de 2,55–3,25 s (≥ 50 ms entre chegadas). A ativação
+ * da logo continua amarrada ao horário (a timeline, não a contagem de chegadas).
  */
 
 import gsap from "gsap";
 import { HERO_CORE_CONFIG, pick, type DeviceClass } from "../config/heroCoreConfig";
-import type { CircuitSet, CircuitTrace, Edge } from "../circuits/generateCircuits";
+import type { CircuitSet, CircuitTrace } from "../circuits/generateCircuits";
 import type { Rng } from "../circuits/prng";
 
 const C = HERO_CORE_CONFIG;
@@ -95,8 +99,8 @@ export function energizedParams(): IntroParams {
 export interface IntroHooks {
   /** Pulso da 1ª transmissão (fino, 1,4×) */
   firstPulse(trace: CircuitTrace, speedFactor: number): void;
-  /** Onda de ativação numa alimentadora, com velocidade calculada para chegar no horário. */
-  wave(trace: CircuitTrace, speedFactor: number): void;
+  /** Pulso da ativação numa alimentadora, com velocidade calculada para chegar no horário. */
+  activation(trace: CircuitTrace, speedFactor: number): void;
   /** Ambiente liga (secundários e 1º prolongado). */
   ambient(): void;
   /** Janela de pico (contorno pode chegar a 60 %). */
@@ -117,7 +121,7 @@ export function buildIntroTimeline(set: CircuitSet, device: DeviceClass, pitch: 
   for (const t of set.traces) draw.set(t.id, { p: 0 });
 
   const master = gsap.timeline({ paused: true, data: { name: "heroCore.intro" } });
-  master.addLabel("dormant", 0).addLabel("transmit", 0.5).addLabel("converge", 1.5).addLabel("activate", TL.waveLaunch).addLabel("operate", TL.operationStart);
+  master.addLabel("dormant", 0).addLabel("transmit", 0.5).addLabel("converge", 1.5).addLabel("activate", TL.activate).addLabel("operate", TL.operationStart);
 
   // ---- intro.traces ----
   const traces = gsap.timeline({ data: { name: "intro.traces" } });
@@ -183,34 +187,55 @@ export function buildIntroTimeline(set: CircuitSet, device: DeviceClass, pitch: 
   master.to(params, { rateFactor: 1, duration: TL.emissionRamp[1] - TL.emissionRamp[0], ease: "sine.inOut" }, TL.emissionRamp[0]);
   master.to(params, { indicator: 1, duration: C.indicator.fadeInMs / 1000, ease: "power1.out" }, TL.indicator);
 
-  // ---- pulsos da 1ª transmissão (lançamento de trás para frente) ----
-  const portsWanted = pick(TL.firstPulses.ports, device);
+  // ---- lançamento de trás para frente (chega no horário sem passar à frente do desenho) ----
   const thinSpeed = pick(C.pulse.thin.speed, device);
-  portsWanted.forEach((portId, i) => {
-    const trace = set.feeders.find((f) => f.port?.id === portId);
-    if (!trace) return;
-    const arrival = TL.firstPulses.arrivals[i];
-    let factor = TL.firstPulses.speedFactor;
+  const schedule = (trace: CircuitTrace, arrival: number, baseFactor: number, hook: (t: CircuitTrace, f: number) => void) => {
+    let factor = baseFactor;
     const earliest = (drawStart.get(trace.id) ?? TL.feederDraw.start) + 0.05;
     let launch = arrival - trace.path.length / (thinSpeed * factor);
     if (launch < earliest) {
-      // trilha longa: acelera para não passar à frente do desenho e chegar no horário
-      factor = trace.path.length / ((arrival - earliest) * thinSpeed);
+      factor = trace.path.length / Math.max(0.05, (arrival - earliest) * thinSpeed);
       launch = earliest;
     }
-    master.call(() => hooks.firstPulse(trace, factor), [], launch);
+    master.call(() => hook(trace, factor), [], launch);
+  };
+
+  // ---- 1ª transmissão: três pulsos isolados, um de cada lado (esquerda, direita, topo) ----
+  const used = new Set<string>();
+  TL.firstPulses.sides.forEach((side, i) => {
+    const pool = set.feeders.filter((f) => f.side === side && !used.has(f.id));
+    const trace = pool.length ? rng.pick(pool) : set.feeders.find((f) => !used.has(f.id));
+    if (!trace) return;
+    used.add(trace.id);
+    schedule(trace, TL.firstPulses.arrivals[i], TL.firstPulses.speedFactor, hooks.firstPulse);
   });
 
-  // ---- onda de ativação: lançada em 2,40 s, chegando por lado ----
-  const waveSpeed = pick(C.pulse.wave.speed, device);
-  for (const f of set.feeders) {
-    const side: Edge = f.side;
-    const arrival = TL.waveArrivals[side];
-    const minFactor = 1;
-    const factor = Math.max(minFactor, f.path.length / ((arrival - TL.waveLaunch) * waveSpeed));
-    const launch = arrival - f.path.length / (waveSpeed * factor);
-    master.call(() => hooks.wave(f, factor), [], launch);
+  // ---- ativação: chegadas escalonadas de todos os lados (sem onda, sem lote) ----
+  const AA = TL.activationArrivals;
+  const [cMin, cMax] = pick(AA.count, device);
+  const count = Math.min(set.feeders.length, rng.int(cMin, cMax));
+  // alterna os lados (embaralhados dentro de cada lado) para a chegada vir de todos os cantos
+  const bySide = new Map<string, CircuitTrace[]>();
+  for (const f of set.feeders) bySide.set(f.side, [...(bySide.get(f.side) ?? []), f]);
+  for (const list of bySide.values()) list.sort(() => rng.next() - 0.5);
+  const sides = [...bySide.keys()].sort(() => rng.next() - 0.5);
+  const picks: CircuitTrace[] = [];
+  for (let round = 0; picks.length < count && round < 64; round++)
+    for (const side of sides) {
+      const next = bySide.get(side)!.find((f) => !picks.includes(f) && !used.has(f.id));
+      if (next && picks.length < count) picks.push(next);
+    }
+  // horários sorteados dentro da janela, com ≥ 50 ms entre chegadas
+  const [w0, w1] = AA.window;
+  const gap = AA.minGapMs / 1000;
+  const times: number[] = [];
+  for (let guard = 0; times.length < picks.length && guard < 400; guard++) {
+    const t = rng.range(w0, w1);
+    if (times.every((u) => Math.abs(u - t) >= gap)) times.push(t);
   }
+  times.sort((a, b) => a - b);
+  const order = picks.map((_, i) => i).sort(() => rng.next() - 0.5);
+  times.forEach((t, i) => schedule(picks[order[i]], t, 1.6, hooks.activation));
 
   master.addLabel("end", TL.end);
   // garante a duração até o fim da intro
