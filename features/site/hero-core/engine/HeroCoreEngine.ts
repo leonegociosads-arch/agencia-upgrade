@@ -74,32 +74,32 @@ function debugEnabled(): boolean {
 }
 
 /**
- * Executa um gerador em fatias de ~`budgetMs` (a 1ª fatia na hora — um resultado em cache aplica de
- * forma síncrona, sem quadro vazio no remount). Devolve a função de cancelamento.
+ * Executa um gerador em fatias de ~`budgetMs` POR QUADRO (requestAnimationFrame): no máximo ~10 ms de
+ * geração por quadro — a página continua pintando e rolando enquanto as trilhas são roteadas (v3:
+ * com o dobro de trilhas, fatias em sequência num mesmo quadro somavam ~100 ms). A 1ª fatia roda na
+ * hora: um resultado em cache (remount) aplica de forma síncrona, sem quadro vazio.
  */
-function runSliced<T>(it: Generator<void, T, void>, onDone: (value: T) => void, budgetMs = 8): () => void {
+function runSliced<T>(it: Generator<void, T, void>, onDone: (value: T) => void, budgetMs = 10): () => void {
   let cancelled = false;
-  const channel = typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
-  const schedule = () => (channel ? channel.port2.postMessage(0) : setTimeout(step, 0));
+  let raf = 0;
   const step = () => {
+    raf = 0;
     if (cancelled) return;
     const t0 = performance.now();
     for (;;) {
       const r = it.next();
       if (r.done) {
-        channel?.port1.close();
         onDone(r.value);
         return;
       }
       if (performance.now() - t0 > budgetMs) break;
     }
-    schedule();
+    raf = requestAnimationFrame(step);
   };
-  if (channel) channel.port1.onmessage = step;
   step();
   return () => {
     cancelled = true;
-    channel?.port1.close();
+    if (raf) cancelAnimationFrame(raf);
   };
 }
 
