@@ -106,6 +106,26 @@ describe("PulseSystem — emissão aleatória e contínua (P0.3)", () => {
     }
   });
 
+  it("equilíbrio entre bordas mesmo com alimentadoras concentradas (1440, 15 à direita × 2 à esquerda)", () => {
+    const lay = computeStageLayout({ stageW: 1440, stageH: 831, viewportW: 1440, viewportH: 900, pose: "3d" });
+    const s2 = generateCircuits(lay);
+    const sys = new PulseSystem({ device: "desktop", maxConcurrent: LIM.max, ratePerS: LIM.rate, quality: "high" }, createRng(21), () => {});
+    sys.setCircuits(s2);
+    sys.rateFactor = 1;
+    sys.ambientEnabled = true;
+    const before = { ...sys.emittedBySide };
+    for (let t = 0; t < 300; t += 1 / 60) {
+      sys.emit(t);
+      sys.update(1 / 60);
+    }
+    const counts = Object.entries(sys.emittedBySide).map(([k, v]) => v - before[k as keyof typeof before]);
+    const total = counts.reduce((a, b) => a + b, 0);
+    for (const c of counts) {
+      expect(c / total).toBeGreaterThan(0.12);
+      expect(c / total).toBeLessThan(0.42);
+    }
+  });
+
   it("qualidade reduzida: sem pulsos secundários", () => {
     const sys = new PulseSystem({ device: "desktop", maxConcurrent: 8, ratePerS: 1.2, quality: "reduced" }, createRng(1), () => {});
     sys.setCircuits(set);

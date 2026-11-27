@@ -53,6 +53,8 @@ export interface PulseParams {
 interface FeederClock {
   /** Fator próprio da trilha (0,7–1,3 × a taxa média). */
   readonly k: number;
+  /** Parte da taxa total desta trilha (equilíbrio entre as bordas × k), recalculada em `setCircuits`. */
+  share: number;
   /** Próxima emissão (s do relógio da Hero); 0 = ainda não agendada. */
   next: number;
 }
@@ -114,8 +116,20 @@ export class PulseSystem {
     });
     // Relógios: um por alimentadora (os que já existem continuam — sem "zerar" o ritmo no resize).
     const [k0, k1] = C.pulse.feederRateJitter;
-    for (const f of set.feeders) if (!this.clocks.has(f.id)) this.clocks.set(f.id, { k: this.rng.range(k0, k1), next: 0 });
+    for (const f of set.feeders) if (!this.clocks.has(f.id)) this.clocks.set(f.id, { k: this.rng.range(k0, k1), share: 0, next: 0 });
     for (const id of [...this.clocks.keys()]) if (!set.feeders.some((f) => f.id === id)) this.clocks.delete(id);
+    // Equilíbrio entre as bordas: o roteador pode pôr muitas alimentadoras numa borda (ex.: 15 à direita
+    // e 2 à esquerda); a taxa de cada uma mistura a parte justa no total com uma divisão IGUAL por
+    // borda — os pulsos vêm de todos os lados (pedido do dono), sem martelar sempre as mesmas trilhas.
+    const perSide = new Map<Edge, number>();
+    for (const f of set.feeders) perSide.set(f.side, (perSide.get(f.side) ?? 0) + 1);
+    const n = set.feeders.length;
+    const sides = perSide.size;
+    const b = C.pulse.sideBalance;
+    for (const f of set.feeders) {
+      const clock = this.clocks.get(f.id)!;
+      clock.share = ((1 - b) / n + b / (sides * perSide.get(f.side)!)) * clock.k;
+    }
     this.holds.clear();
     for (const t of set.traces) {
       if (!t.stub) continue;
@@ -198,7 +212,7 @@ export class PulseSystem {
     if (!set || this.rateFactor <= 0 || !set.feeders.length) return;
     const total = this.params.ratePerS * this.rateFactor;
     const allowSecondary = this.ambientEnabled && this.params.quality !== "reduced" && set.secondaries.length > 0;
-    const feederRate = (total * (allowSecondary ? 1 - C.pulse.mix.secondary : 1)) / set.feeders.length;
+    const feederTotal = total * (allowSecondary ? 1 - C.pulse.mix.secondary : 1);
     const spacing = C.pulse.minSpacingMs / 1000;
 
     // relógio que venceu primeiro (no máximo uma emissão por chamada: o espaçamento é > 1 quadro)
@@ -208,7 +222,7 @@ export class PulseSystem {
       const clock = this.clocks.get(f.id);
       if (!clock) continue;
       // 1ª vez (ou volta de uma pausa longa): fase sorteada, para as trilhas nunca começarem juntas
-      if (clock.next === 0 || now - clock.next > 2) clock.next = now + this.interval(feederRate * clock.k) * this.rng.next();
+      if (clock.next === 0 || now - clock.next > 2) clock.next = now + this.interval(feederTotal * clock.share) * this.rng.next();
       if (clock.next <= now && (!dueClock || clock.next < dueClock.next)) {
         due = f;
         dueClock = clock;
@@ -226,7 +240,7 @@ export class PulseSystem {
     if (due && dueClock) {
       if (this.launch(due, this.pickType(now), now)) {
         this.lastEmitAt = now;
-        dueClock.next = now + this.interval(feederRate * dueClock.k);
+        dueClock.next = now + this.interval(feederTotal * dueClock.share);
       } else {
         // recusado por limite (borda cheia, cooldown, porta): tenta de novo em breve, sem rajada
         dueClock.next = now + this.rng.range(0.25, 0.75);

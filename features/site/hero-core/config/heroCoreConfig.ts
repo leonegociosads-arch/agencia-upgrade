@@ -207,6 +207,8 @@ export const HERO_CORE_CONFIG = {
     minSpacingMs: 90,
     /** Taxa de cada alimentadora = média × (0,7–1,3); intervalo = média × (0,4 + 1,2 × sorteio). */
     feederRateJitter: [0.7, 1.3],
+    /** Quanto da taxa é dividida IGUALMENTE entre as bordas (o resto, por trilha). 0 = só por trilha. */
+    sideBalance: 0.65,
     intervalJitter: [0.4, 1.2],
     bodyWidthPx: { desktop: 1.5, mobile: 1.25 } as Pair<number>,
     approachShrink: 0.7,

@@ -2452,3 +2452,107 @@ reversível em `features/site/hero-core/`; reverter = voltar `HeroSection.tsx`/`
   celular foi emulado por viewport (sem limitação de CPU/GPU). Safari/Firefox não foram testados aqui.
 - O 3D do nome usa o mesmo desenho da reconstrução (letras com quinas vivas); não houve fonte original.
 - A cor calibrada depende da iluminação da Seção 4.4: mexer em key/exposição/ambiente pede nova medição.
+
+## Hero Upgrade Core — rodada de refinamento (26/11/2026, noite)
+
+Base: pedido do dono depois de ver a Hero ("incrível"; quer **no mínimo o dobro de trilhas**, trilhas
+**realistas, com curvas e desvios como numa placa**, e pulsos **aleatórios de cada lado, sem ondas nem
+lotes**) + revisões de arte/motion e técnica. Tabela do que foi relaxado na direção de arte:
+`docs/hero-core/ART-DIRECTION.md`, "Revisão de 26/11/2026".
+
+### Circuitos (P0)
+
+- **Portas procedurais** (`circuits/ports.ts`): faixas do contorno real em `config.layout.portBands`; uma
+  porta por linha da subgrade P/2 cujo raio toca a logo dentro da faixa (perna branca, topo inclinado,
+  curvas inferiores a 45°, chanfro verde, borda direita verde sem o corte, base das letras, pontas do
+  nome). Barramentos de até 3 linhas; ≥ 1 × P entre barramentos; raios de faixas vizinhas a < 1 × P
+  (quinas) ficam com a faixa de maior prioridade. Sem portas na base do nome logo acima do indicador.
+- **Roteador** (`circuits/router.ts`): A* octilinear na subgrade P/2. Custo = comprimento × peso do nó
+  (ruído suave, zona de silêncio 2,5×, "fosso" de 6 × P em volta do halo 2×) + dobra 45° (1,5 × P) /
+  90° (3 × P); ≥ 2 passos entre dobras; folga 1 × P de outros barramentos e 0,65 × P/2 do mesmo; duas
+  diagonais nunca se cruzam numa célula. Heurística O(1) ponderada (1,5×), teto de 8 000 expansões.
+- **Topologia sem cercar portas**: os inícios na borda seguem a MESMA ordem circular das portas em volta
+  da logo (no anel logo↔borda é a condição para chegar sem cruzar); a linha porta→início de cada porta
+  ainda não roteada custa 12 × P para as outras; roteamento em varredura angular; um preenchimento a
+  partir do raio de cada porta escolhe só inícios que alcançam a porta.
+- **Barramentos de placa**: o líder é roteado; os seguidores são PARALELAS do líder (`offsetPolyline`),
+  terminando cada um no raio da sua porta — dobram juntos, últimas dobras em diagonal (sem moldura).
+- **Meta**: desktop ≥ 30, tablet ≥ 22, celular ≥ 18, paisagem baixa ≥ 16 alimentadoras. Abaixo da meta, o
+  gerador tenta outra variante determinística da semente (até 3) e fica com a melhor. Nos testes
+  (9 resoluções): 1920 33 · 1440 32 · 1366 31 · 1280 30 · 768 23 · 430 19 · 390 20 · 360 18 · 844×390 16.
+- **Sem tarefa longa**: `generateCircuitsSteps` é um gerador com `yield` entre portas; o motor executa
+  em fatias de ~8 ms (MessageChannel) e a intro espera as trilhas. Cache dos 4 últimos conjuntos: remount
+  e volta de navegação aplicam na hora (sem quadro vazio). Custo de CPU medido (Node, JIT quente):
+  1440 ~100 ms, 1920 ~140 ms, celular ~25 ms — agora espalhado em fatias.
+- Secundárias (2–6) terminam em "vias" reservadas antes das alimentadoras (elas desviam). Renovação e
+  qualidade reduzida continuam (o reduzido é SUBCONJUNTO do completo).
+
+### Pulsos e logo (P0)
+
+- `PulseSystem`: um relógio por alimentadora (taxa média × 0,7–1,3; intervalo × 0,4–1,6), ≥ 90 ms entre
+  duas emissões quaisquer, sem ondas nem rajadas; secundários com relógio próprio. Limites:
+  desktop 24/3,4 por s, xl 26/3,6, notebook 20/2,8, tablet 16/3,0, celular 12/2,6, celular pequeno 11/2,4,
+  reduzido 8/1,2. No celular, 1,6/s (valor sugerido) deixava ~26 % dos quadros sem pulso → 2,6/s.
+- Intro: 3 pulsos isolados (esquerda, direita, topo) e depois 14–16 (celular 10–12) chegadas sorteadas em
+  2,55–3,25 s, ≥ 50 ms entre elas; a ativação da logo segue o horário.
+- Logo: toda chegada = ponto quente + lampejo local (18–28 px, 12 % do contorno); luz longa só a cada
+  4–7 s ou no pico; corpos acesos ≤ 30 % (pico 40 %). Frente do pulso de contorno sobe suave (mesma
+  fórmula no JS e no shader). Portas em repouso 0,10; só respiram as alimentadas há < 2 s.
+
+### Arte (P1/P2)
+
+- Pose 2,5° / −3°; paredes verdes `#05301A` sem emissão (some a faixa clara na quina do corte); parede
+  branca `#3A4046`; nome com extrusão 0,018, bisel 0,003 e parede `#1C2024`; base do contorno 0,12; pico
+  1,8; alimentação k branco 0,35 / key 1,5 / ambiente 0,30.
+- Vetor do SSR com opacidade k^2,2 (mesma mistura do WebGL): o apagado do vetor deixou de ser mais claro
+  que o 3D (cintilação na troca). Indicador aparece em 4,2 s (motor e CSS sem JS).
+- Cor medida de novo (ΔE2000, 1440×900, 15 pontos) com a pose nova: pior caso **5,7** (meta ≤ 6).
+
+### Técnico
+
+- Store: tempo com a aba oculta ANTES do início não conta (a intro congelava em t = 0); fase derivada do
+  relógio; sem API morta (assinaturas, contadores, `__reset`). Teste de regressão do cenário.
+- WebGL em etapas (Three no ócio → geometria → PMREM no ócio → `compileAsync`); `checkShaderErrors` só em
+  dev; o ambiente não é descartado no rebaixamento; `forceContextLoss` só com contexto vivo.
+- Overlay 2D fora do fluxo até ser posicionado (era o CLS). Resize com espera de 140 ms; troca só de DPR
+  redimensiona canvases. Renovação cancelada no resize e gravada só na troca. Import do motor tenta de
+  novo após falha. Qualidade adaptativa ignora tela a 30 Hz estável e rebaixa recolhendo trilhas.
+- `window.__heroCore` só em dev ou com `window.__HERO_CORE_DEBUG__ = true` (os testes de navegador ligam).
+- Header achado por `[data-site-header]` (atributo novo no `SiteHeader`); `--site-header-h` removido no
+  unmount; fallback de CSS 69/77 px (medido).
+- Progresso de rolagem em `state/heroScrollProgress.ts` (o store e a config saíram do JS inicial).
+- Órfãos removidos (grep + graphify sem referências): `public/assets/hero/logo-particles-preview.webp`,
+  `scripts/generate-logo-particles-preview.mjs`, `HERO_GRAPHIC_SCALE`, `DESKTOP_SCROLL_QUERY`,
+  `MOBILE_SCROLL_QUERY`.
+- Não feito: os paths da logo ainda vão no HTML e no payload RSC (~30 KB, custo baixo, revisão item 9).
+- **Equilíbrio entre bordas** (achado na validação): o roteador pode concentrar alimentadoras numa borda
+  (1440×900: 15 começam à direita e 2 à esquerda) e, com taxa igual por trilha, a direita emitia 47 % dos
+  pulsos e a esquerda 11 % (3 min medidos). A taxa de cada trilha agora mistura a parte justa no total
+  (35 %) com uma divisão igual por borda (65 %, `pulse.sideBalance`); teste com esse layout exige cada
+  borda entre 12 % e 42 %.
+
+### Validação (26/11/2026, build de produção, Chromium com GPU, DPR 1)
+
+- Capturas `scratchpad/hero-core/shots/v2-*.png`: 1440×900, 1920×1080, 1366×768, 390×844, 360×800 em
+  t = 0 / 1 / 2 / 3 / 6 / 30 s, retorno após rolar, texto, remount (30 ms) e resize.
+- Cenários: rolar durante a intro (render para, relógio segue; volta em operação, t ≈ 4,6 s, sem repetir
+  a intro) nas 5 resoluções; remount mantém o tempo (6,04 → 7,50 s) e mostra o vetor já energizado até o
+  3D assumir; resize preserva t e fase; aba oculta congela o relógio. Nenhum erro de página.
+- 20 s de operação gravados (`v2-operacao-*.webm/.json`): 1440 — 2,1 emissões/s, intervalo mínimo 97 ms,
+  CV dos intervalos 0,82 (irregular, não periódico), 0 emissões no mesmo quadro, quadros sem pulso
+  12/1060; 390 — 2,1/s, mínimo 99 ms, CV 1,03, sem pulso em 33/1201 (antes do ajuste de taxa: 307/1201).
+- 3 min de operação (1440): pool fixo em 24, heap 15,6–15,7 MB sem crescimento, 233–235 nós no SVG,
+  60 fps, 3 renovações, ~3,1 emissões/s, nenhum erro.
+- 1ª visita sem cache (3 rodadas): maior quadro antes 1 324 ms (1440) / 1 234 ms (390), quase todo
+  Three.js + compilação de shaders → depois, maior tarefa do código da Hero 74–76 ms (222–233 ms só na 1ª
+  rodada de um navegador recém-aberto, JIT frio). Quadros de ~300 ms sem script atribuído aparecem igual
+  na versão anterior (pintura do navegador). CLS 0,071 / 0,103 → **0**.
+- JS inicial da Home: 915 → 904 KB; chunk da página 19,9 → 16,0 KB gzip (store/config fora).
+- Cor: ΔE2000 pior caso 5,7 (meta ≤ 6) com a pose nova.
+
+### Limitações conhecidas (rodada)
+
+- A contagem por resolução varia com a altura exata do palco (o roteamento é determinístico por
+  tamanho); a meta é garantida por até 3 variantes — no pior caso o gerador gasta ~3× a CPU (em fatias).
+- No remount, o 3D recompila (contexto WebGL novo) e entra por crossfade sobre o vetor energizado.
+- Medições em Chromium desta máquina; celular emulado por viewport; Safari/Firefox não testados.
