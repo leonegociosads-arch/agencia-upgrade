@@ -1,12 +1,15 @@
 /**
- * Camada SVG das trilhas estruturais (Seção 2.3–2.4): trilha base, trecho energizado (últimos 3 × P),
- * dedo de contato na porta, pads de via e ramais. Revelação por `stroke-dashoffset` comandada pela
- * timeline. Escreve no DOM só quando o valor muda (fora da intro e das renovações, nada é tocado).
+ * Camada SVG das trilhas estruturais (Seção 2.3–2.4): trilha base, pads de via e ramais. Revelação por
+ * `stroke-dashoffset` comandada pela timeline. Escreve no DOM só quando o valor muda (fora da intro e
+ * das renovações, nada é tocado).
+ *
+ * v3 (pedido do dono, 27/11/2026): a trilha é UMA só do começo ao fim — mesma cor, opacidade e
+ * espessura estruturais. Saíram o "trecho energizado" dos últimos 3 × P e o "dedo de contato" junto à
+ * logo (ficavam mais claros e mais grossos o tempo todo). Só os pulsos acendem a trilha.
  */
 
 import { HERO_CORE_CONFIG, pick } from "../config/heroCoreConfig";
 import type { CircuitSet, CircuitTrace } from "../circuits/generateCircuits";
-import { subPathD } from "../circuits/tracePath";
 import type { StageLayout } from "../layout/stageLayout";
 
 const C = HERO_CORE_CONFIG;
@@ -16,23 +19,20 @@ interface TraceNodes {
   trace: CircuitTrace;
   group: SVGGElement;
   base: SVGPathElement;
-  lit?: SVGPathElement;
-  contact?: SVGPathElement;
   pad?: SVGCircleElement;
   stub?: SVGPathElement;
   stubPad?: SVGCircleElement;
   stubLen: number;
   /** posição (px) do ramal na trilha-mãe */
   stubAt: number;
-  last: { draw: number; alpha: number; lit: number; retract: number };
+  last: { draw: number; alpha: number; retract: number };
 }
 
 export interface TraceFrame {
   /** progresso do desenho por id (0–1) */
   draw: (trace: CircuitTrace) => number;
-  feederAlpha: number;
-  secondaryAlpha: number;
-  litTail: number;
+  /** fator da intro (0,6 → 1) sobre a opacidade estrutural — igual para todas as trilhas */
+  alpha: number;
 }
 
 export class TraceLayer {
@@ -54,25 +54,14 @@ export class TraceLayer {
   private add(t: CircuitTrace) {
     const L = this.layout!;
     const d = L.device;
-    const P = L.pitch;
     const g = document.createElementNS(NS, "g");
-    const width = t.kind === "feeder" ? pick(C.trace.widthFeederPx, d) : pick(C.trace.widthSecondaryPx, d);
+    const width = pick(C.trace.widthPx, d);
     const base = path(t.path.d, C.trace.colorBase, width);
     const len = t.path.length;
     base.style.strokeDasharray = `${len} ${len + 2}`;
     base.style.strokeDashoffset = String(len);
     g.appendChild(base);
-    const nodes: TraceNodes = { trace: t, group: g, base, stubLen: 0, stubAt: 0, last: { draw: -1, alpha: -1, lit: -1, retract: -1 } };
-    if (t.kind === "feeder") {
-      const tail = C.trace.litTailLength * P;
-      nodes.lit = path(subPathD(t.path, len - tail, len), C.trace.colorLit, pick(C.trace.widthLitPx, d));
-      nodes.lit.style.opacity = "0";
-      g.appendChild(nodes.lit);
-      nodes.contact = path(subPathD(t.path, len - C.port.contactLength * P, len), C.trace.colorLit, pick(C.port.contactWidthPx, d));
-      nodes.contact.style.opacity = "0";
-      nodes.contact.setAttribute("stroke-linecap", "butt");
-      g.appendChild(nodes.contact);
-    }
+    const nodes: TraceNodes = { trace: t, group: g, base, stubLen: 0, stubAt: 0, last: { draw: -1, alpha: -1, retract: -1 } };
     const r = pick(C.pad.diameterPx, d) / 2;
     if (t.pad) {
       nodes.pad = circle(t.pad[0], t.pad[1], r);
@@ -92,7 +81,7 @@ export class TraceLayer {
         }
       }
       nodes.stubAt = (best / Math.max(1, t.path.count - 1)) * len;
-      nodes.stub = path(t.stub.path.d, C.trace.colorBase, pick(C.trace.widthSecondaryPx, d));
+      nodes.stub = path(t.stub.path.d, C.trace.colorBase, width);
       nodes.stub.style.strokeDasharray = `${nodes.stubLen} ${nodes.stubLen + 2}`;
       nodes.stub.style.strokeDashoffset = String(nodes.stubLen);
       g.appendChild(nodes.stub);
@@ -109,14 +98,12 @@ export class TraceLayer {
       const t = n.trace;
       const retract = retracts?.get(t.id) ?? 0;
       const draw = Math.max(0, Math.min(1, frame.draw(t)));
-      const alpha = t.kind === "feeder" ? frame.feederAlpha : frame.secondaryAlpha * C.trace.alphaSecondary;
-      const lit = t.kind === "feeder" ? frame.litTail : 0;
+      const alpha = frame.alpha * C.trace.alpha;
       const last = n.last;
-      if (draw === last.draw && retract === last.retract && alpha === last.alpha && lit === last.lit) continue;
+      if (draw === last.draw && retract === last.retract && alpha === last.alpha) continue;
       last.draw = draw;
       last.retract = retract;
       last.alpha = alpha;
-      last.lit = lit;
       const len = t.path.length;
       // Recolher: "da ponta interna para a borda" = o traço visível encolhe a partir do fim.
       const visible = draw * (1 - retract);
@@ -127,11 +114,9 @@ export class TraceLayer {
       if (n.stub) {
         const sp = Math.max(0, Math.min(1, (visible * len - n.stubAt) / Math.max(1, n.stubLen * 3)));
         n.stub.style.strokeDashoffset = String(n.stubLen * (1 - sp));
-        n.stub.style.opacity = String(C.trace.alphaStub);
-        if (n.stubPad) n.stubPad.style.opacity = sp >= 0.999 ? String(C.trace.alphaStub) : "0";
+        n.stub.style.opacity = String(alpha);
+        if (n.stubPad) n.stubPad.style.opacity = sp >= 0.999 ? String(alpha) : "0";
       }
-      if (n.lit) n.lit.style.opacity = done ? String(lit) : "0";
-      if (n.contact) n.contact.style.opacity = done ? String(Math.max(lit, alpha * 0.6)) : "0";
     }
   }
 

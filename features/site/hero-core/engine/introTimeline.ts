@@ -36,9 +36,8 @@ export interface IntroParams {
   emissiveWhite: number;
   contourBase: number;
   glow: number;
-  feederAlpha: number;
-  secondaryAlpha: number;
-  litTail: number;
+  /** fator de opacidade das trilhas (0,6 → 1 enquanto aparecem); trilha SEM trecho aceso parado */
+  traceAlpha: number;
   portActivation: number;
   indicator: number;
   rateFactor: number;
@@ -61,9 +60,7 @@ export function dormantParams(): IntroParams {
     emissiveWhite: 0,
     contourBase: 0,
     glow: 0,
-    feederAlpha: C.trace.alphaFeederDormant,
-    secondaryAlpha: 0.6,
-    litTail: 0,
+    traceAlpha: 0.6,
     portActivation: 0,
     indicator: 0,
     rateFactor: 0,
@@ -87,9 +84,7 @@ export function energizedParams(): IntroParams {
     emissiveWhite: e.emissiveWhite,
     contourBase: e.contourBase,
     glow: C.bloom.strength,
-    feederAlpha: C.trace.alphaFeederActive,
-    secondaryAlpha: 1,
-    litTail: 1,
+    traceAlpha: 1,
     portActivation: 1,
     indicator: 1,
     rateFactor: 1,
@@ -143,8 +138,7 @@ export function buildIntroTimeline(set: CircuitSet, device: DeviceClass, pitch: 
     const dur = Math.min(TL.secondaryDraw[1] - start, Math.max(0.45, t.path.length / (drawSpeed * 0.8)));
     traces.to(target, { p: 1, duration: dur, ease: "power2.inOut" }, start);
   }
-  traces.fromTo(params, { secondaryAlpha: 0.6 }, { secondaryAlpha: 1, duration: TL.secondaryDraw[1] - TL.secondaryDraw[0], ease: "power2.inOut", immediateRender: false }, TL.secondaryDraw[0]);
-  traces.to(params, { feederAlpha: C.trace.alphaFeederActive, litTail: 1, duration: TL.feederAlpha[1] - TL.feederAlpha[0], ease: "power2.out" }, TL.feederAlpha[0]);
+  traces.fromTo(params, { traceAlpha: 0.6 }, { traceAlpha: 1, duration: TL.secondaryDraw[1] - TL.secondaryDraw[0], ease: "power2.inOut", immediateRender: false }, TL.secondaryDraw[0]);
   master.add(traces, 0);
 
   // ---- intro.logo (luzes, materiais, exposição) ----

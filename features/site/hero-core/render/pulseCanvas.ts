@@ -1,6 +1,6 @@
 /**
  * Canvas 2D dos pulsos (Seção 3): corpo em pedaços ao longo das amostras da trilha (cores/alfas do
- * tipo), rastro que dissipa, rastro residual sobre a trilha e ondas de ativação. Brilho da cabeça =
+ * * tipo), rastro que dissipa e rastro residual que acompanha o pulso (some quando ele passa). Brilho da cabeça =
  * sprite pré-renderizado desenhado em modo aditivo (`lighter`) — nenhum `shadowBlur`.
  */
 

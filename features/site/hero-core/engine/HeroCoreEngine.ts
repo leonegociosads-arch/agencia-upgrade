@@ -641,9 +641,7 @@ export class HeroCoreEngine {
     this.traceLayer.apply(
       {
         draw: (trace) => this.drawOverride.get(trace.id) ?? (this.introDone ? 1 : (draws?.get(trace.id)?.p ?? 0)),
-        feederAlpha: p.feederAlpha,
-        secondaryAlpha: p.secondaryAlpha,
-        litTail: p.litTail,
+        alpha: p.traceAlpha,
       },
       this.retracts,
     );

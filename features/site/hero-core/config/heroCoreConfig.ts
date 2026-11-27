@@ -101,22 +101,18 @@ export const HERO_CORE_CONFIG = {
     minSegment: 2, // × P
     minSegmentAfterBend: 1.0, // × P
     minLeadIn: 2, // × P antes da 1ª dobra
-    widthFeederPx: { desktop: 1.25, mobile: 1.0 } as Pair<number>,
-    widthSecondaryPx: { desktop: 1.0, mobile: 0.75 } as Pair<number>,
-    widthLitPx: { desktop: 1.5, mobile: 1.25 } as Pair<number>,
+    /**
+     * v3 (dono, 27/11): UMA espessura, UMA cor e UMA opacidade estruturais para toda trilha, do
+     * começo ao fim (alimentadora, secundária, ramal). Sem trecho mais claro/grosso junto à logo.
+     */
+    widthPx: { desktop: 1.0, mobile: 0.8 } as Pair<number>,
     colorBase: "#07351F",
-    colorLit: "#0C5C33",
-    alphaFeederDormant: 0.55,
-    alphaFeederActive: 0.75,
-    alphaSecondary: 0.6,
-    alphaStub: 0.45,
-    litTailLength: 3, // × P
+    alpha: 0.6,
     residualColor: "#00D85A",
     residualAlpha: 0.25,
     residualTauMs: 500,
   },
   pad: { diameterPx: { desktop: 5, mobile: 4 } as Pair<number> },
-  port: { contactWidthPx: { desktop: 2, mobile: 1.5 } as Pair<number>, contactLength: 0.5 /* × P */ },
 
   /** Seção 2.4–2.10. */
   layout: {
@@ -372,8 +368,11 @@ export const HERO_CORE_CONFIG = {
     bumpCap: 0.15,
     regionMinIntervalMs: 250,
   },
-  /** P0.4/P2.5: portas em repouso quase apagadas; só respiram as que receberam pulso há < 2 s. */
-  portIdle: { intensity: 0.1, breathe: 0.04, periodMinS: 3.1, periodMaxS: 4.7, recentS: 2 },
+  /**
+   * v3 (dono, 27/11): porta em repouso APAGADA (nenhum brilho parado na ponta junto à logo); só a
+   * chegada de um pulso acende o ponto quente, que some em ~650 ms.
+   */
+  portIdle: { intensity: 0, breathe: 0, periodMinS: 3.1, periodMaxS: 4.7, recentS: 2 },
 
   /** Seção 6 (marcos em segundos a partir de t = 0). */
   timeline: {
