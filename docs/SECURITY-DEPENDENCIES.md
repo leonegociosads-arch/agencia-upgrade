@@ -151,3 +151,37 @@ servidor de desenvolvimento.
 - A CDN da Hostinger entrega as páginas com `s-maxage=31536000` (1 ano) e pode servir HTML antigo depois de um deploy.
   A correção já existe no commit local `1ad3b7e` (ISR de 5 min), que **não** foi publicado nesta rodada.
 - PRs do Dependabot abertos que ficam redundantes com esta rodada: #8 (grupo `next`) e #6 (vitest 5, salto de versão maior).
+
+## Rodada de 28/11/2026 (Next 16.4.2 → 16.4.6)
+
+Origem: o próprio `next dev`/`next build` passou a avisar "Your version of Next.js is affected by a known security
+vulnerability", e o `npm audit --omit=dev` listava 7 avisos **moderados** no `next` (faixas até `<=16.4.4`). A primeira
+corrigida é a 16.4.5; foi adotada a **16.4.6** (a `latest` estável, mesma linha 16.4.x), com `next` e `eslint-config-next`
+fixados na versão exata, como o projeto já fazia. Ponto de restauração: tag `checkpoint-2026-11-28-antes-next-16.4.6`.
+
+### Meu projeto estava exposto?
+| Aviso | Exposto? | Por quê |
+|---|---|---|
+| Vazamento entre `root params` em `use cache` via `unstable_cache()` | **não** | nenhum `use cache`, `unstable_cache` nem Cache Components |
+| Vazamento em `use cache` aninhado | **não** | idem |
+| Envenenamento de cache em `use cache` com argumentos binários | **não** | idem |
+| Envenenamento de "fallback shells" em Cache Components | **não** | Cache Components desligado |
+| Cookie `HttpOnly` exposto em rotas do runtime Edge | **não** | nenhuma rota Edge; o `proxy.ts` roda em Node.js (padrão do Next 16, sem opção de Edge) |
+| Injeção de resposta entre clientes ao repassar respostas de `fetch` | **não** | o projeto não tem Route Handlers (`route.ts`) nem repassa respostas de `fetch` |
+| Contorno da rejeição de SVG no otimizador de imagens | **improvável** | `next/image` só com arquivos locais, sem `remotePatterns` e sem `src` SVG (ver a rodada de 24/10) |
+
+### Resultado e testes (28/11/2026)
+| | Antes (16.4.2) | Depois (16.4.6) |
+|---|---|---|
+| `npm audit --omit=dev` | 1 pacote (`next`, 7 moderados) | **0** |
+| Lint, tipos | ok | ok |
+| Testes de unidade (Vitest) | 897 | **897 de 897** |
+| Build (`next build --webpack`) | 16 rotas | as mesmas 16 rotas, sem aviso novo |
+| Navegador (Playwright, suíte inteira) | — | 83 passam, 4 falham (ver abaixo) |
+
+**As 4 falhas não vêm da atualização.** Todas são o mesmo teste de fumaça ("jornada completa do Builder"). Rodado isolado
+nas duas versões, ele deu **o mesmo resultado** (Firefox e WebKit de computador passam; Pixel 7 e iPhone 14 falham):
+- **No celular** (falha nas duas versões): o clique do teste no card "Criar um site" do carrossel mobile é interceptado por
+  `ServiceSelectorCard … imageMask` (dentro de `MobileServiceCarousel … cardWrapper`). Fica registrado para investigar à parte.
+- **Firefox/WebKit de computador**: só falharam na suíte inteira (tela de sucesso não apareceu em 10 s) e passaram isolados,
+  nas duas versões. É carga da máquina com vários navegadores ao mesmo tempo no mesmo `next dev`.
