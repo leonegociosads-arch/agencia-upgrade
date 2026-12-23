@@ -36,7 +36,7 @@ Teto de 40 avisos automáticos por hora; o que passar disso fica salvo e pode se
 **Sem a migração**, o aviso sai do mesmo jeito, protegido pelo Resend, mas o painel não mostra a situação nem permite tentar de novo.
 
 ## Ativar em produção
-1. **Resend:** *Domains → Add Domain* → `notificacoes.somosupgrade.com.br`. Copiar os registros para o DNS da Hostinger e
+1. **Resend:** *Domains → Add Domain* → `somosupgrade.com.br` (o remetente precisa usar este mesmo domínio). Copiar os registros para o DNS da Hostinger, com o **mesmo tipo** (dois são CNAME), e
    esperar *Verified*. *API Keys → Create API Key* com *Sending access*.
 2. **Supabase:** *SQL Editor* → colar e rodar `supabase/migrations/20261223000000_lead_notifications.sql`.
 3. **Hostinger:** hPanel → *Websites* → painel de `somosupgrade.com.br` → *Environment variables* → criar as três variáveis de
