@@ -149,6 +149,22 @@ A ordem é a prioridade. O motivo exibido fica em `data/recommendations.ts`.
 
 **Nunca envie o formulário num servidor local sem `E2E_TEST_MODE=true`:** `.env.local` aponta para o banco real.
 
+### Resultado em 23/12/2026
+
+| Verificação | Resultado |
+|---|---|
+| TypeScript, ESLint, build de produção | Sem erros |
+| Vitest | 934 de 934 |
+| Playwright, build de produção: Chromium, Firefox, Chrome no celular (emulado) | 82, 8 e 8 aprovados |
+| Playwright, servidor de desenvolvimento: Safari e Safari no celular (WebKit emulado) | 8 e 8 aprovados |
+| axe (WCAG A e AA), 8 telas em 1440 e 390 px | Nenhum aviso |
+| `npm audit` (produção) | 1 moderado: `semver` dentro de `sharp`, anterior a esta entrega e não alterado |
+
+- Com duas suítes ao mesmo tempo, Firefox, WebKit e parte do Vitest estouraram o tempo limite. Os números acima de
+  Firefox, WebKit e Vitest são de rodadas isoladas.
+- **Não testado:** celular físico, Supabase real, GA4 e Meta Pixel reais, leitor de tela com pessoa usando.
+- Capturas: `docs/upgrade-2.0/capturas/`.
+
 ## 12. Como voltar à versão anterior
 
 - **Antes de publicar:** nada a fazer. O site no ar não mudou; `git switch master` mostra a versão anterior.
