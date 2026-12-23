@@ -1,4 +1,4 @@
-import { buildAdminProjectSummary } from "../logic/buildAdminProjectSummary";
+import { buildAcceptedRecommendations, buildAdminProjectSummary, describeFlowVersion } from "../logic/buildAdminProjectSummary";
 import { buildWhatsAppLink } from "../logic/buildWhatsAppLink";
 import { buildMailtoLink } from "../logic/buildMailtoLink";
 import { LEAD_SCORE_TIER_LABELS } from "../logic/leadScoreDisplay";
@@ -25,6 +25,7 @@ interface LeadDetailProps {
  */
 export default function LeadDetail({ lead, notes, history }: LeadDetailProps) {
   const summaries = buildAdminProjectSummary(lead.project);
+  const recommendations = buildAcceptedRecommendations(lead.project);
   const firstName = lead.name.trim().split(/\s+/)[0] ?? "";
 
   return (
@@ -87,6 +88,19 @@ export default function LeadDetail({ lead, notes, history }: LeadDetailProps) {
             </dl>
           </div>
         ))}
+        {recommendations.length > 0 && (
+          <div className={styles.serviceBlock}>
+            <h3 className={styles.serviceTitle}>Sugestões aceitas no Builder</h3>
+            <dl className={styles.grid}>
+              {recommendations.map((recommendation) => (
+                <div key={recommendation.id}>
+                  <dt>{recommendation.title}</dt>
+                  <dd>{recommendation.reason ?? "Sugestão de outra versão do site."}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
       </section>
 
       <section className={styles.section}>
@@ -133,6 +147,10 @@ export default function LeadDetail({ lead, notes, history }: LeadDetailProps) {
           <div>
             <dt>Criado em</dt>
             <dd>{formatDateTime(lead.createdAt)}</dd>
+          </div>
+          <div>
+            <dt>Versão do Builder</dt>
+            <dd>{describeFlowVersion(lead.project)}</dd>
           </div>
           <div>
             <dt>ID</dt>

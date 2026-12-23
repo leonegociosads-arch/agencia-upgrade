@@ -106,6 +106,11 @@ export async function completeDesign(page: Page) {
 
 export async function completeSistemas(page: Page) {
   await selectService(page, "Organizar e controlar minha empresa");
+  await answerSistemas(page);
+}
+
+/** Só as respostas: serve também para quem chega às perguntas por uma sugestão aceita. */
+export async function answerSistemas(page: Page) {
   await answerMultiChoice(page, ["Organizar pedidos e vendas", "Organizar produção"]);
   await answerShowcaseSingleChoice(page, "Planilhas");
   await answerSingleChoice(page, "Eu e meus funcionários");
