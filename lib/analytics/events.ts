@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { ServiceId } from "@/features/builder/types";
+import { SERVICE_IDS } from "@/features/builder/data/services";
+import { RECOMMENDATION_RULES } from "@/features/builder/data/recommendations";
 
 /**
  * Contrato central de eventos (Fase 17) — `docs/ANALYTICS.md`, Seção "Eventos". Cada evento tem um
@@ -10,8 +12,8 @@ import type { ServiceId } from "@/features/builder/types";
  *
  * Deliberadamente PEQUENO (12 eventos do funil, não os ~14 sugeridos no briefing; mais os 8 eventos
  * `home_*` de engajamento da nova Home, 26/11/2026):
- * - `question_answered` foi avaliado e NÃO implementado — ver `docs/ANALYTICS.md`, Seção
- *   "Eventos avaliados e não implementados", para a análise completa de custo x benefício.
+ * - `question_answered` continua NÃO implementado; a 2.0 usa `question_viewed`, que basta para medir
+ *   abandono por pergunta sem registrar resposta (`docs/ANALYTICS.md`).
  * - `service_started` foi avaliado e considerado semanticamente igual a `service_selected` neste
  *   fluxo (escolher um serviço novo já inicia a configuração imediatamente, sem etapa própria) —
  *   o próprio briefing previu essa possibilidade ("pode ser combinado... evite eventos duplicados").
@@ -26,6 +28,12 @@ export interface AnalyticsEventMap {
   service_completed: { serviceId: ServiceId; questionCount: number };
   service_edited: { serviceId: ServiceId };
   service_removed: { serviceId: ServiceId };
+  /** Uma pergunta apareceu na tela (Upgrade 2.0): a última vista antes de sair mostra onde a pessoa
+   * desistiu. Só ids fixos da configuração, nunca a resposta. */
+  question_viewed: { serviceId: ServiceId; questionId: string };
+  /** Sugestão aceita ou recusada (`ruleId` de `data/recommendations.ts`). */
+  recommendation_accepted: { ruleId: string };
+  recommendation_dismissed: { ruleId: string };
   upgrade_reviewed: { serviceCount: number; serviceIds: ServiceId[] };
   contact_started: Record<string, never>;
   lead_submit_attempted: Record<string, never>;
@@ -67,15 +75,15 @@ export interface AnalyticsEventMap {
   home_final_cta_click: { cta: HomeFinalCta };
 }
 
-export const HOME_HERO_CTAS = ["start_project", "explore_projects"] as const;
+export const HOME_HERO_CTAS = ["start_project", "explore_projects", "explore_solutions"] as const;
 export type HomeHeroCta = (typeof HOME_HERO_CTAS)[number];
-export const HOME_SERVICE_PATHS = ["site", "sistemas", "trafego", "design"] as const;
+export const HOME_SERVICE_PATHS = ["site", "trafego", "design", "sistemas", "automacao"] as const;
 export type HomeServicePath = (typeof HOME_SERVICE_PATHS)[number];
 export const HOME_PORTFOLIO_TARGETS = ["sm-design", "kai-hikari", "mzr-grafix", "all"] as const;
 export type HomePortfolioTarget = (typeof HOME_PORTFOLIO_TARGETS)[number];
 export const HOME_PLATFORM_IDS = ["upgrade-negocios", "prospekta"] as const;
 export type HomePlatformId = (typeof HOME_PLATFORM_IDS)[number];
-export const HOME_BUILDER_SOURCES = ["header", "process"] as const;
+export const HOME_BUILDER_SOURCES = ["header", "process", "systems", "automation", "invite"] as const;
 export type HomeBuilderSource = (typeof HOME_BUILDER_SOURCES)[number];
 export const HOME_FINAL_CTAS = ["builder", "contact"] as const;
 export type HomeFinalCta = (typeof HOME_FINAL_CTAS)[number];
@@ -91,6 +99,9 @@ export const EVENT_CATEGORIES: Record<AnalyticsEventName, AnalyticsEventCategory
   service_completed: "funnel",
   service_edited: "funnel",
   service_removed: "funnel",
+  question_viewed: "funnel",
+  recommendation_accepted: "funnel",
+  recommendation_dismissed: "funnel",
   upgrade_reviewed: "funnel",
   contact_started: "funnel",
   lead_submit_attempted: "conversion",
@@ -107,7 +118,8 @@ export const EVENT_CATEGORIES: Record<AnalyticsEventName, AnalyticsEventCategory
   home_final_cta_click: "engagement",
 };
 
-const serviceIdSchema = z.enum(["site", "trafego", "design"]);
+const serviceIdSchema = z.enum(SERVICE_IDS);
+const ruleIdSchema = z.string().refine((id) => RECOMMENDATION_RULES.some((rule) => rule.id === id));
 const emptyPropertiesSchema = z.strictObject({});
 
 /**
@@ -122,6 +134,9 @@ export const EVENT_PROPERTIES_SCHEMAS = {
   service_completed: z.strictObject({ serviceId: serviceIdSchema, questionCount: z.number().int().min(0).max(50) }),
   service_edited: z.strictObject({ serviceId: serviceIdSchema }),
   service_removed: z.strictObject({ serviceId: serviceIdSchema }),
+  question_viewed: z.strictObject({ serviceId: serviceIdSchema, questionId: z.string().regex(/^[a-z_]{1,60}$/) }),
+  recommendation_accepted: z.strictObject({ ruleId: ruleIdSchema }),
+  recommendation_dismissed: z.strictObject({ ruleId: ruleIdSchema }),
   upgrade_reviewed: z.strictObject({
     serviceCount: z.number().int().min(0).max(10),
     serviceIds: z.array(serviceIdSchema).max(10),

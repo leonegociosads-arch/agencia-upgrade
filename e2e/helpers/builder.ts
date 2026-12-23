@@ -20,13 +20,28 @@ export async function dismissConsentBanner(page: Page) {
   }
 }
 
+const visitorIps = new WeakMap<Page, string>();
+const randomByte = () => Math.floor(Math.random() * 254) + 1;
+
 export async function gotoBuilder(page: Page) {
   await page.goto("/builder");
   await dismissConsentBanner(page);
   await expect(page.getByRole("heading", { name: "Upgrade." })).toBeVisible();
 }
 
+/** Nome de cada serviço no seletor do celular (botões "Ver <nome>" abaixo do carrossel). */
+const SERVICE_NAME_BY_LABEL: Record<string, string> = {
+  "Criar ou melhorar meu site": "Sites e Lojas Virtuais",
+  "Atrair mais clientes": "Tráfego Pago",
+  "Fortalecer minha marca": "Design e Social Media",
+  "Organizar e controlar minha empresa": "Sistemas Sob Medida",
+  "Economizar tempo e automatizar tarefas": "Automação e Inteligência Artificial",
+};
+
 export async function selectService(page: Page, serviceLabel: string) {
+  // No celular só a carta central é clicável: primeiro traz a carta certa para o centro.
+  const picker = page.getByRole("button", { name: `Ver ${SERVICE_NAME_BY_LABEL[serviceLabel]}` });
+  if (await picker.isVisible().catch(() => false)) await picker.click();
   // Âncora no início, com um "Configurado " opcional: o card do `ServiceSelector` ganha esse
   // prefixo quando o serviço já está confirmado. Sem a âncora, o nome vira substring de "Editar
   // <label>"/"Remover <label>" também — os botões do MESMO serviço dentro do painel "Meu Upgrade",
@@ -59,7 +74,7 @@ export async function answerShowcaseSingleChoice(page: Page, optionLabel: string
 /** Completa o mini-fluxo de "Sites e Desenvolvimento" pelo caminho mais curto (site_tipo = "Ainda
  * não sei" pula `site_recursos`) — usado quando o teste não precisa do fluxo completo. */
 export async function completeSiteQuickly(page: Page) {
-  await selectService(page, "Criar um site");
+  await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Ainda não sei");
   await answerSingleChoice(page, "Vou criar do zero");
 }
@@ -70,8 +85,9 @@ export async function completeSiteQuickly(page: Page) {
  * produtos" citado no briefing — não existe um campo numérico de "quantidade", mas o mesmo
  * princípio de "resposta dependente que muda com o tipo escolhido" se aplica igual). */
 export async function completeSiteAsEcommerce(page: Page) {
-  await selectService(page, "Criar um site");
+  await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Loja Virtual / E-commerce");
+  await answerMultiChoice(page, ["Promoções e destaques"]);
   await answerMultiChoice(page, ["Catálogo e pedidos", "Pagamento online"]);
   await answerSingleChoice(page, "Vou criar do zero");
 }
@@ -85,10 +101,33 @@ export async function completeTrafego(page: Page) {
 }
 
 export async function completeDesign(page: Page) {
-  await selectService(page, "Fortalecer minha marca e conteúdo");
+  await selectService(page, "Fortalecer minha marca");
   await answerSingleChoice(page, "Identidade Visual");
   await answerShowcaseSingleChoice(page, "Ainda não tenho identidade");
   await answerSingleChoice(page, "Identidade essencial");
+}
+
+export async function completeSistemas(page: Page) {
+  await selectService(page, "Organizar e controlar minha empresa");
+  await answerSistemas(page);
+}
+
+/** Só as respostas: serve também para quem chega às perguntas por uma sugestão aceita. */
+export async function answerSistemas(page: Page) {
+  await answerMultiChoice(page, ["Organizar pedidos e vendas", "Organizar produção"]);
+  await answerShowcaseSingleChoice(page, "Planilhas");
+  await answerSingleChoice(page, "Eu e meus funcionários");
+  await answerMultiChoice(page, ["Painel de controle", "Etapas da produção"]);
+}
+
+export async function completeAutomacao(page: Page) {
+  await selectService(page, "Economizar tempo e automatizar tarefas");
+  // "Acompanhar pedidos" + "Planilhas" é o que motiva a sugestão de Sistemas (`automacao_dados_sistemas`).
+  await answerMultiChoice(page, ["Responder clientes", "Acompanhar pedidos"]);
+  await answerMultiChoice(page, ["Atendimento"]);
+  await answerMultiChoice(page, ["WhatsApp"]);
+  await answerMultiChoice(page, ["Planilhas"]);
+  await answerShowcaseSingleChoice(page, "Auxiliando minha equipe");
 }
 
 /** A partir da tela "Serviço adicionado!", volta ao seletor principal (mantendo o que já foi configurado). */
@@ -146,6 +185,11 @@ export async function fillLeadForm(page: Page, values: LeadFormValues) {
 }
 
 export async function submitLeadForm(page: Page) {
+  // O servidor aceita 5 envios por IP a cada 10 min (`submitLead.ts`) e a suíte envia mais que isso. Cada
+  // página se apresenta como um visitante próprio; a proteção continua ligada e igual à de produção.
+  const visitor = visitorIps.get(page) ?? `10.${randomByte()}.${randomByte()}.${randomByte()}`;
+  visitorIps.set(page, visitor);
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": visitor });
   await page.getByRole("button", { name: "Enviar meu projeto" }).click();
 }
 

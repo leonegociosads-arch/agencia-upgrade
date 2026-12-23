@@ -1,5 +1,6 @@
 import { requireAdminSession } from "@/lib/auth/adminSession";
 import { getLeadById } from "@/lib/repositories/leads";
+import { getLeadNotification } from "@/lib/repositories/leadNotifications";
 import { listLeadNotes } from "@/lib/repositories/leadNotes";
 import { listLeadStatusHistory } from "@/lib/repositories/leadStatusHistory";
 import LeadDetail from "@/features/admin/components/LeadDetail";
@@ -18,7 +19,11 @@ export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
     return <ErrorState message={result.message} />;
   }
 
-  const [notes, history] = await Promise.all([listLeadNotes(supabase, id), listLeadStatusHistory(supabase, id)]);
+  const [notes, history, notification] = await Promise.all([
+    listLeadNotes(supabase, id),
+    listLeadStatusHistory(supabase, id),
+    getLeadNotification(supabase, id),
+  ]);
 
-  return <LeadDetail lead={result.lead} notes={notes} history={history} />;
+  return <LeadDetail lead={result.lead} notes={notes} history={history} notification={notification} />;
 }

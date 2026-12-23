@@ -1,17 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import gsap from "gsap";
 import ServiceSelectorCard from "./ServiceSelectorCard";
-import { SERVICE_IDS } from "../data/services";
+import ServiceIcon from "@/features/design-system/components/ServiceIcon";
+import { SERVICE_IDS, SERVICES } from "../data/services";
+import { cardAt, nearestPositionOf, planSpin, releaseVelocity, rouletteEase, type PointerSample } from "../logic/rouletteSpin";
 import { useReducedMotion } from "@/features/design-system/motion/useReducedMotion";
-import { cx } from "@/features/design-system/utils/cx";
 import type { ServiceId } from "../types";
 import styles from "./MobileServiceCarousel.module.css";
 
 const SLOT_COUNT = SERVICE_IDS.length;
 const TWO_PI = Math.PI * 2;
 const SWIPE_COMMIT_PX = 48;
+/** Quanto o dedo anda (fração da largura) para a roleta girar uma carta. */
+const CARD_TRAVEL_RATIO = 0.62;
+/** Faltando menos que isto (em cartas), a roleta já parou para quem olha: o toque vale como escolha. */
+const SETTLED_DISTANCE = 0.3;
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startPosition: number;
+  deciding: boolean;
+  horizontal: boolean;
+  samples: PointerSample[];
+}
 
 interface MobileCardData {
   serviceId: ServiceId;
@@ -28,49 +43,42 @@ interface MobileServiceCarouselProps {
 
 function noop() {}
 
-/** Carta que abre no centro do carrossel (Tráfego Pago). */
-const INITIAL_ACTIVE_INDEX = 1;
+function roundTiny(value: number) {
+  return Math.round(value * 1e5) / 1e5;
+}
+
+/** Carta que abre no centro: a primeira, na mesma ordem dos botões de navegação. */
+const INITIAL_ACTIVE_INDEX = 0;
 
 /**
- * Posição/escala/profundidade de um card em função do seu ângulo (radianos) num "orbit" de 3
- * posições — pedido do usuário: "os três cards estão orbitando/trocando de posição, como um seletor
- * de personagens". Modelo contínuo (seno/cosseno) em vez de 3 estados discretos (centro/esquerda/
- * direita) de propósito: durante o arraste, o card que está indo de um lado pro outro precisa
- * atravessar o "atrás do centro" sem nenhum salto/teleporte — com seno/cosseno isso é automático
- * (em 180°, `sin=0` então o card fica exatamente atrás do card da frente, e some por trás dele
- * naturalmente, sem precisar de nenhum caso especial).
- *
- * `front` usa uma curva (`Math.pow(..., 0.35)`) em vez de um mapeamento linear do cosseno — sem ela,
- * o valor de repouso a ±120° (onde os cards laterais realmente ficam parados) sairia bem mais baixo
- * do que os ~0.78–0.85 de escala / ~0.60–0.75 de opacidade pedidos; a curva "puxa" esse ponto médio
- * pra cima mantendo os extremos (0 nas costas, 1 na frente) exatos.
- *
- * Constantes recalibradas (pedido do usuário: "cards muito maiores" + "muito mais atrás do
- * principal") — `xPercent` caiu de 60 pra ~43 (com o card em si bem maior agora, o mesmo
- * deslocamento percentual de antes deixava os laterais abertos demais; 43 foi calculado pra deixar
- * só ~35% de cada lateral (na escala de repouso ~0.83) pra fora do card central, dentro da faixa
- * 30–40% pedida). `SCALE_BACK`/`OPACITY_BACK` (valores nas "costas", ângulo 180°) desceram bastante
- * (0.7→0.55 / não-linear→0.18) e o `rotateY` subiu (11°→18°) só pra reforçar a profundidade — a
- * escala/opacidade de REPOUSO das laterais (±120°) continuam dentro do pedido porque a curva
- * (acima) já achata a maior parte dessa queda antes de chegar no meio do caminho.
+ * Posição, escala e profundidade de um card pelo seu ângulo (radianos) numa órbita de 5 posições
+ * (72° entre vizinhos). Modelo contínuo (seno/cosseno): durante o arraste, o card dá a volta por trás
+ * sem salto. Os vizinhos (±72°) aparecem como pontas nas laterais; os dois de trás (±144°) somem, para
+ * a tela não virar um amontoado de cards.
  */
 function styleForAngle(angle: number) {
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const front = Math.pow((cos + 1) / 2, 0.35);
-  const SCALE_BACK = 0.55;
-  const OPACITY_BACK = 0.18;
+  // Arredondado de propósito: depois de uma volta, seno e cosseno trazem um resíduo (~1e-16) e, com um
+  // `rotateY` quase zero, o navegador para de entregar o toque ao botão da carta central.
+  const cos = roundTiny(Math.cos(angle));
+  const sin = roundTiny(Math.sin(angle));
+  const front = (cos + 1) / 2;
   return {
-    xPercent: sin * 43,
-    scale: SCALE_BACK + front * (1 - SCALE_BACK),
-    opacity: OPACITY_BACK + front * (1 - OPACITY_BACK),
-    rotateY: -sin * 18,
+    xPercent: sin * 58,
+    scale: 0.6 + 0.4 * front,
+    opacity: Math.max(0, Math.min(1, (cos + 0.45) / 1.1)),
+    rotateY: -sin * 20,
     zIndex: Math.round(front * 8) + 2,
   };
 }
 
-function angleFor(index: number, center: number) {
-  return ((index - center) / SLOT_COUNT) * TWO_PI;
+/** Distância circular até o card do centro: 0 = centro, 1 = vizinho, 2 = atrás. */
+function ringDistance(index: number, active: number): number {
+  const delta = Math.abs(index - active);
+  return Math.min(delta, SLOT_COUNT - delta);
+}
+
+function angleFor(index: number, position: number) {
+  return ((index - position) / SLOT_COUNT) * TWO_PI;
 }
 
 /**
@@ -82,49 +90,80 @@ function angleFor(index: number, center: number) {
  * via GSAP: x/escala/rotateY/opacidade/z-index) → `floating-wrapper` (`.floatOuter`, já existente
  * DENTRO de `ServiceSelectorCard`, dono da flutuação idle) → card. As duas nunca disputam a mesma
  * propriedade porque estão em elementos DIFERENTES.
+ *
+ * O gesto funciona como uma roleta (`logic/rouletteSpin.ts`): deslizar com calma passa uma carta por
+ * vez; deslizar forte faz várias passarem e a roleta perde ritmo até parar. Encostar o dedo durante o
+ * giro segura a roleta, e esse toque nunca escolhe um serviço sem querer.
  */
 export default function MobileServiceCarousel({ cards, locked }: MobileServiceCarouselProps) {
-  const [activeIndex, setActiveIndex] = useState(INITIAL_ACTIVE_INDEX); // Tráfego Pago — mesmo card central do briefing
+  const [activeIndex, setActiveIndex] = useState(INITIAL_ACTIVE_INDEX); 
   const reducedMotion = useReducedMotion();
   const wrapperRefs = useRef<Array<HTMLDivElement | null>>([]);
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; deciding: boolean; horizontal: boolean } | null>(null);
+  const dragRef = useRef<DragState | null>(null);
   const introPlayedRef = useRef(false);
+  /** Posição contínua da roleta, em cartas (não dá a volta; ver `rouletteSpin.ts`). */
+  const wheelRef = useRef({ position: INITIAL_ACTIVE_INDEX });
+  /** Carta de parada enquanto a roleta gira no embalo; `null` parada ou movida por botão. */
+  const coastTargetRef = useRef<number | null>(null);
+  const suppressClickRef = useRef(false);
 
-  function applyPositions(centerIndex: number, opts: { animate: boolean; progress?: number }) {
-    const center = centerIndex + (opts.progress ?? 0);
+  function render() {
     SERVICE_IDS.forEach((_, index) => {
       const el = wrapperRefs.current[index];
-      if (!el) return;
-      const style = styleForAngle(angleFor(index, center));
-      if (opts.animate) {
-        gsap.set(el, { zIndex: style.zIndex });
-        gsap.to(el, {
-          xPercent: style.xPercent,
-          scale: style.scale,
-          opacity: style.opacity,
-          rotateY: style.rotateY,
-          duration: reducedMotion ? 0 : 0.55,
-          ease: "power3.out",
-          overwrite: true,
-        });
-      } else {
-        gsap.set(el, {
-          xPercent: style.xPercent,
-          scale: style.scale,
-          opacity: style.opacity,
-          rotateY: style.rotateY,
-          zIndex: style.zIndex,
-        });
-      }
+      if (el) gsap.set(el, styleForAngle(angleFor(index, wheelRef.current.position)));
     });
   }
 
-  // Troca de card ativo (seta, swipe completo, ou tocar num card lateral) — sempre animado.
+  function stopWheel() {
+    gsap.killTweensOf(wheelRef.current);
+    coastTargetRef.current = null;
+  }
+
+  /** Botão ou toque numa carta lateral: vai direto até ela, pelo caminho mais curto. */
+  function goToCard(index: number) {
+    stopWheel();
+    setActiveIndex(index);
+    gsap.to(wheelRef.current, {
+      position: nearestPositionOf(index, wheelRef.current.position, SLOT_COUNT),
+      duration: reducedMotion ? 0 : 0.55,
+      ease: "power3.out",
+      onUpdate: render,
+    });
+  }
+
+  /** Dedo soltou: a roleta segue no embalo e para numa carta. */
+  function releaseWheel(startPosition: number, velocity: number, committed: boolean) {
+    stopWheel();
+    const { target, duration } = planSpin({
+      start: startPosition,
+      position: wheelRef.current.position,
+      // Com movimento reduzido não há embalo: uma carta por gesto, sem animação.
+      velocity: reducedMotion ? 0 : velocity,
+      committed,
+    });
+    coastTargetRef.current = target;
+    gsap.to(wheelRef.current, {
+      position: target,
+      duration: reducedMotion ? 0 : duration,
+      ease: rouletteEase,
+      onUpdate: () => {
+        render();
+        setActiveIndex(cardAt(wheelRef.current.position, SLOT_COUNT));
+      },
+      onComplete: () => {
+        coastTargetRef.current = null;
+      },
+    });
+  }
+
   useEffect(() => {
-    applyPositions(activeIndex, { animate: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `applyPositions` é recriada a cada render mas só lê refs/estado estáveis; incluí-la quebraria a intenção de "só reagir a activeIndex/reducedMotion".
-  }, [activeIndex, reducedMotion]);
+    const wheel = wheelRef.current;
+    render();
+    return () => {
+      gsap.killTweensOf(wheel);
+    };
+  }, []);
 
   // Micro-puxada de affordance (Seção "INDICAÇÃO VISUAL"): uma vez só, ensina que dá pra arrastar.
   useEffect(() => {
@@ -142,11 +181,6 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
     };
   }, [reducedMotion]);
 
-  function goTo(delta: 1 | -1) {
-    if (locked) return;
-    setActiveIndex((current) => (current + delta + SLOT_COUNT) % SLOT_COUNT);
-  }
-
   // Tocar no card central seleciona de verdade; tocar num card lateral só o traz pro centro (Seção
   // "CLIQUE NOS CARDS" — "manter a lógica de seleção semelhante a um videogame").
   function handleCardActivate(index: number) {
@@ -155,12 +189,24 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
       cards[index]?.onSelect();
       return;
     }
-    setActiveIndex(index);
+    goToCard(index);
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (locked) return;
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, deciding: true, horizontal: false };
+    if (locked || dragRef.current) return;
+    const coastTarget = coastTargetRef.current;
+    const spinning = coastTarget !== null && Math.abs(coastTarget - wheelRef.current.position) > SETTLED_DISTANCE;
+    suppressClickRef.current = spinning;
+    if (spinning) stopWheel();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startPosition: wheelRef.current.position,
+      deciding: true,
+      horizontal: false,
+      samples: [{ x: event.clientX, time: event.timeStamp }],
+    };
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -179,31 +225,50 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
       if (!drag.horizontal) {
         // Gesto é vertical: solta a captura e deixa o scroll nativo da página assumir.
         dragRef.current = null;
+        if (suppressClickRef.current) releaseWheel(drag.startPosition, 0, false);
         return;
       }
+      stopWheel();
+      drag.startPosition = wheelRef.current.position;
+      suppressClickRef.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
 
-    if (!drag.horizontal) return;
     event.preventDefault();
-    const viewportWidth = viewportRef.current?.clientWidth || 320;
+    drag.samples.push({ x: event.clientX, time: event.timeStamp });
+    if (drag.samples.length > 12) drag.samples.shift();
     // Arrastar pra ESQUERDA (deltaX negativo) avança pro próximo serviço — mesma direção de
     // "conteúdo desliza sob o dedo" de qualquer carrossel/feed horizontal.
-    const progress = Math.max(-1, Math.min(1, -deltaX / viewportWidth));
-    applyPositions(activeIndex, { animate: false, progress });
+    wheelRef.current.position = drag.startPosition - deltaX / cardTravel();
+    render();
+    setActiveIndex(cardAt(wheelRef.current.position, SLOT_COUNT));
+  }
+
+  function cardTravel() {
+    return (viewportRef.current?.clientWidth || 320) * CARD_TRAVEL_RATIO;
   }
 
   function handlePointerEnd(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    if (!drag || !drag.horizontal) return;
-    const deltaX = event.clientX - drag.startX;
-    if (Math.abs(deltaX) > SWIPE_COMMIT_PX) {
-      setActiveIndex((current) => (current + (deltaX < 0 ? 1 : -1) + SLOT_COUNT) % SLOT_COUNT);
-    } else {
-      // Abaixo do threshold: volta suavemente pro estado atual (nunca fica "preso" a meio caminho).
-      applyPositions(activeIndex, { animate: true });
+    if (!drag.horizontal) {
+      // Só encostou para segurar a roleta: ela assenta na carta mais próxima.
+      if (suppressClickRef.current) releaseWheel(drag.startPosition, 0, false);
+      return;
     }
+    const cancelled = event.type === "pointercancel";
+    const pxPerMs = cancelled ? 0 : releaseVelocity(drag.samples, event.timeStamp);
+    const lastX = drag.samples[drag.samples.length - 1]?.x ?? drag.startX;
+    releaseWheel(drag.startPosition, (-pxPerMs * 1000) / cardTravel(), !cancelled && Math.abs(lastX - drag.startX) > SWIPE_COMMIT_PX);
+  }
+
+  function handleClickCapture(event: ReactMouseEvent<HTMLDivElement>) {
+    // `detail` 0 é clique de teclado ou leitor de tela: esse sempre vale.
+    if (!suppressClickRef.current || event.detail === 0) return;
+    suppressClickRef.current = false;
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   return (
@@ -215,6 +280,7 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
+        onClickCapture={handleClickCapture}
       >
         {SERVICE_IDS.map((serviceId, index) => {
           const card = cards[index];
@@ -226,6 +292,7 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
                 wrapperRefs.current[index] = el;
               }}
               className={styles.cardWrapper}
+              data-offstage={ringDistance(index, activeIndex) === 2 || undefined}
             >
               <ServiceSelectorCard
                 serviceId={card.serviceId}
@@ -236,26 +303,33 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
                 dimmed={false}
                 onHoverChange={noop}
                 onSelect={() => handleCardActivate(index)}
-                // A carta que abre no centro (Tráfego, `activeIndex` inicial) é o maior conteúdo da tela.
-                highPriority={index === INITIAL_ACTIVE_INDEX}
+                index={index}
+                offstage={index !== activeIndex}
               />
             </div>
           );
         })}
       </div>
 
-      <div className={styles.indicator}>
-        <button type="button" className={styles.arrowButton} aria-label="Serviço anterior" disabled={locked} onClick={() => goTo(-1)}>
-          ‹
-        </button>
-        <div className={styles.dots} aria-hidden="true">
-          {SERVICE_IDS.map((serviceId, index) => (
-            <span key={serviceId} className={cx(styles.dot, index === activeIndex && styles.dotActive)} />
-          ))}
-        </div>
-        <button type="button" className={styles.arrowButton} aria-label="Próximo serviço" disabled={locked} onClick={() => goTo(1)}>
-          ›
-        </button>
+      {/* Os cinco pilares sempre à vista: tocar num botão traz o card dele para o centro. */}
+      <div className={styles.picker} role="group" aria-label="Serviços">
+        {SERVICE_IDS.map((serviceId, index) => (
+          <button
+            key={serviceId}
+            type="button"
+            className={styles.pickerButton}
+            data-service={serviceId}
+            aria-label={`Ver ${SERVICES[serviceId].name}`}
+            aria-current={index === activeIndex || undefined}
+            disabled={locked}
+            onClick={() => goToCard(index)}
+          >
+            <span className={styles.pickerIcon}>
+              <ServiceIcon serviceId={serviceId} />
+            </span>
+            <span className={styles.pickerLabel}>{SERVICES[serviceId].shortName}</span>
+          </button>
+        ))}
       </div>
     </div>
   );

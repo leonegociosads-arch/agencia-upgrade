@@ -31,7 +31,7 @@ describe("Cena especial com a cor do caminho (Tráfego roxo, Design azul, Site i
 
   it("Design: a cena especial usa o post-it azul e 'Próxima' só habilita depois de escolher", async () => {
     const { container } = renderBuilder();
-    fireEvent.click(screen.getByText("Fortalecer minha marca e conteúdo"));
+    fireEvent.click(screen.getByText("Fortalecer minha marca"));
     fireEvent.click(await screen.findByText("Identidade Visual"));
     await screen.findByRole("heading", { name: "Como está sua marca hoje?" });
 
@@ -67,8 +67,10 @@ describe("Cena especial com a cor do caminho (Tráfego roxo, Design azul, Site i
 
   it("a cena especial do Site continua com o post-it verde de sempre", async () => {
     const { container } = renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Loja Virtual / E-commerce"));
+    fireEvent.click(await screen.findByText("Promoções e destaques"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     await screen.findByRole("button", { name: /Próxima/ });
     expect(container.querySelector('img[src*="sticky-note.png"]')).not.toBeNull();
     expect(container.querySelector('img[src*="sticky-note-purple"]')).toBeNull();

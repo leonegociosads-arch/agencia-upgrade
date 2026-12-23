@@ -9,7 +9,7 @@ describe("buildServiceSummary", () => {
       site_situacao: "criar_do_zero",
     });
     expect(summary).toEqual([
-      { question: "Que tipo de site você precisa?", answer: "Loja Virtual / E-commerce" },
+      { question: "Do que você precisa?", answer: "Loja Virtual / E-commerce" },
       { question: "O que esse projeto precisa ter?", answer: "Pagamento online, Área do cliente" },
       { question: "Em que situação está esse projeto?", answer: "Vou criar do zero" },
     ]);
@@ -44,7 +44,7 @@ describe("buildServiceSummary", () => {
 
   it("não inclui perguntas sem resposta", () => {
     const summary = buildServiceSummary("site", { site_tipo: "nao_sei" });
-    expect(summary).toEqual([{ question: "Que tipo de site você precisa?", answer: "Ainda não sei" }]);
+    expect(summary).toEqual([{ question: "Do que você precisa?", answer: "Ainda não sei" }]);
   });
 
   it("TESTE 4 (Etapa 11) — nunca mostra o valor interno bruto, sempre a label humana", () => {

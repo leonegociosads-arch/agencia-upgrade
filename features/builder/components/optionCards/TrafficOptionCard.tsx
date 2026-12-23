@@ -2,44 +2,34 @@
 
 import type { MouseEvent } from "react";
 import { cx } from "@/features/design-system/utils/cx";
-import type { Question } from "../../types";
+import type { Question, ServiceId } from "../../types";
 import styles from "./TrafficOptionCard.module.css";
 
 /**
- * Card de resposta desenhado 100% em código — sem PNG, sem ilustração — padrão visual das
- * perguntas de lista dos caminhos Tráfego Pago (roxo), Site (verde) e Design e Social Media (azul).
- * Vale SÓ para as perguntas listadas aqui: as cenas especiais (banner branco) continuam como
- * estavam — e, quando uma delas cai na tela de lista (ex.: Design em pacote), a lista usa o card em
- * código. `site_recursos` (Site) ainda não está na lista. Para usar em outra pergunta, basta
- * incluir o id dela com a cor do caminho.
+ * Card de resposta desenhado 100% em código (sem PNG, sem texto em imagem) — padrão de todas as
+ * perguntas de lista dos cinco caminhos. As cenas especiais (painel branco) têm o próprio visual.
  */
-export type OptionCardTone = "purple" | "green" | "blue";
+export type OptionCardTone = "purple" | "green" | "blue" | "orange" | "pink";
 
-const OPTION_CARD_TONES: Readonly<Record<string, OptionCardTone>> = {
-  trafego_negocio: "purple",
-  trafego_destino: "purple",
-  trafego_investimento: "purple",
-  site_tipo: "green",
-  site_situacao: "green",
-  design_servico: "blue",
-  marca_identidade: "blue",
-  identidade_situacao: "blue",
-  identidade_escopo: "blue",
-  design_formato: "blue",
-  social_necessidade: "blue",
-  criativos_formato: "blue",
-  criativos_material: "blue",
-  video_material: "blue",
-  video_destino: "blue",
+/** O tom vem do SERVIÇO da pergunta: pergunta nova já nasce com a cor certa, sem lista para manter. */
+const TONE_BY_SERVICE: Readonly<Record<ServiceId, OptionCardTone>> = {
+  site: "green",
+  trafego: "purple",
+  design: "blue",
+  sistemas: "orange",
+  automacao: "pink",
 };
 
-/** Cor do card em código desta pergunta, ou `null` se ela ainda usa o card com PNG. */
-export function getOptionCardTone(question: Question): OptionCardTone | null {
-  return OPTION_CARD_TONES[question.id] ?? null;
+export function getOptionCardTone(question: Question): OptionCardTone {
+  return TONE_BY_SERVICE[question.service];
 }
 
+/**
+ * Desde a 2.0, toda pergunta de lista usa o card em código. O caminho antigo com PNG (`OptionCard` em
+ * `QuestionRenderer`, `data/optionAssets.ts`) fica no repositório, sem uso, até a aprovação final.
+ */
 export function usesLabOptionCard(question: Question): boolean {
-  return getOptionCardTone(question) !== null;
+  return question.service in TONE_BY_SERVICE;
 }
 
 interface TrafficOptionCardProps {
@@ -80,7 +70,7 @@ export default function TrafficOptionCard({
   return (
     <button
       type="button"
-      className={cx(styles.card, tone === "green" && styles.green, tone === "blue" && styles.blue, className)}
+      className={cx(styles.card, tone === "green" && styles.green, tone !== "purple" && tone !== "green" && styles[tone], className)}
       data-selected={selected || undefined}
       aria-pressed={showCheck ? selected : undefined}
       disabled={disabled}

@@ -6,16 +6,19 @@ import TrashIcon from "@/features/design-system/components/TrashIcon";
 import { playSound } from "@/features/design-system/motion/sound";
 import { isRepeatedClick } from "../logic/repeatedClick";
 import { getSummaryAnswerContext } from "../logic/summaryAnswerContext";
+import { SERVICES } from "../data/services";
 import type { ServiceId, ServiceReviewSummary, SummaryItem } from "../types";
 import styles from "./ProjectReviewService.module.css";
 
 /** Nome da categoria como aparece no card do Resumo (direção de arte aprovada: "Site", "Tráfego
- * Pago", "Design e Social Media") — os rótulos de `SERVICES` ("Criar um site"…) são chamadas de
+ * Pago", "Design e Social Media") — os rótulos de `SERVICES` ("Criar ou melhorar meu site"…) são chamadas de
  * ação da tela de escolha, não nomes de categoria. */
 export const SUMMARY_TITLES: Readonly<Record<ServiceId, string>> = {
-  site: "Site",
-  trafego: "Tráfego Pago",
-  design: "Design e Social Media",
+  site: SERVICES.site.name,
+  trafego: SERVICES.trafego.name,
+  design: SERVICES.design.name,
+  sistemas: SERVICES.sistemas.name,
+  automacao: SERVICES.automacao.name,
 };
 
 interface ProjectReviewServiceProps {
@@ -44,7 +47,7 @@ export default function ProjectReviewService({ summary, onEdit, onRemove }: Proj
   }
 
   return (
-    <article className={styles.card} aria-labelledby={headingId} data-summary-card>
+    <article className={styles.card} data-service={summary.serviceId} aria-labelledby={headingId} data-summary-card>
       <span className={styles.icon} aria-hidden="true">
         <ServiceIcon serviceId={summary.serviceId} />
       </span>
@@ -59,10 +62,14 @@ export default function ProjectReviewService({ summary, onEdit, onRemove }: Proj
           <p className={styles.answers}>
             {summary.items.map((entry, index) => (
               <Fragment key={entry.question}>
+                {/* O espaço depois do ponto é onde a linha pode quebrar: sem ele, a lista inteira vira uma
+                    palavra só e passa por baixo do "Editar". */}
                 {index > 0 && (
-                  <span className={styles.separator} aria-hidden="true">
-                    •
-                  </span>
+                  <>
+                    <span className={styles.separator} aria-hidden="true">
+                      •
+                    </span>{" "}
+                  </>
                 )}
                 {/* Respostas que sozinhas confundem ganham um rótulo curto (ex.: "Investimento mensal
                     em anúncios: R$ 1.000 a R$ 3.000" — nunca lido como preço da Upgrade). */}

@@ -18,6 +18,7 @@ function reviewingWithSite(): BuilderState {
     initialBuilderState,
     { type: "START_NEW_SERVICE", serviceId: "site" },
     { type: "UPDATE_DRAFT_ANSWER", questionId: "site_tipo", value: "ecommerce" },
+    { type: "UPDATE_DRAFT_ANSWER", questionId: "site_estrutura", value: ["categorias_filtros"] },
     { type: "UPDATE_DRAFT_ANSWER", questionId: "site_recursos", value: ["pagamento_online"] },
     { type: "UPDATE_DRAFT_ANSWER", questionId: "site_situacao", value: "criar_do_zero" },
     { type: "SAVE_SERVICE_DRAFT" },
@@ -70,7 +71,7 @@ describe("ProjectReview — integração (Etapa 11)", () => {
   it("renderiza o resumo detalhado do único serviço confirmado", () => {
     renderWithState(reviewingWithSite());
     expect(screen.getByRole("heading", { name: "Seu Upgrade está quase pronto!" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Site" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Sites e Lojas Virtuais" })).toBeTruthy();
     expect(screen.getByText("Loja Virtual / E-commerce")).toBeTruthy();
     expect(screen.getByText("Pagamento online")).toBeTruthy();
     expect(screen.getByText("Vou criar do zero")).toBeTruthy();
@@ -78,23 +79,25 @@ describe("ProjectReview — integração (Etapa 11)", () => {
 
   it("com múltiplos serviços, mostra os dois blocos, na ordem em que foram adicionados", () => {
     renderWithState(reviewingWithSiteAndTrafego());
-    const headings = screen.getAllByRole("heading", { level: 3 }).map((el) => el.textContent);
-    expect(headings).toEqual(["Site", "Tráfego Pago"]);
+    const headings = Array.from(document.querySelectorAll("[data-summary-card] h3")).map((el) => el.textContent);
+    expect(headings).toEqual(["Sites e Lojas Virtuais", "Tráfego Pago"]);
   });
 
   it("editar a partir do resumo abre a edição com o rascunho preenchido", () => {
     renderWithState(reviewingWithSite());
-    fireEvent.click(screen.getByRole("button", { name: "Editar Site" }));
-    expect(screen.getByText("Editando Criar um site")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Editar Sites e Lojas Virtuais" }));
+    expect(screen.getByText("Editando Criar ou melhorar meu site")).toBeTruthy();
     const reviewArea = screen.getByText(/Revise as respostas e confirme/).closest("div")!;
     expect(within(reviewArea).getByText(/Loja Virtual \/ E-commerce/)).toBeTruthy();
   });
 
   it("cancelar uma edição iniciada pelo resumo retorna PARA O RESUMO com os dados originais", () => {
     renderWithState(reviewingWithSite());
-    fireEvent.click(screen.getByRole("button", { name: "Editar Site" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Sites e Lojas Virtuais" }));
     reopenSiteTipo();
     fireEvent.click(screen.getByText("Site Institucional"));
+    fireEvent.click(screen.getByText("Apresentação da empresa"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByText("Formulários ou captação de leads"));
     fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
     fireEvent.click(screen.getByText("Cancelar edição"));
@@ -105,9 +108,11 @@ describe("ProjectReview — integração (Etapa 11)", () => {
 
   it("salvar uma edição iniciada pelo resumo retorna PARA O RESUMO já atualizado", () => {
     renderWithState(reviewingWithSite());
-    fireEvent.click(screen.getByRole("button", { name: "Editar Site" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Sites e Lojas Virtuais" }));
     reopenSiteTipo();
     fireEvent.click(screen.getByText("Site Institucional"));
+    fireEvent.click(screen.getByText("Apresentação da empresa"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByText("Formulários ou captação de leads"));
     fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
     fireEvent.click(screen.getByText("Confirmar alterações"));
@@ -119,21 +124,21 @@ describe("ProjectReview — integração (Etapa 11)", () => {
 
   it("remover um serviço a partir do resumo (entre vários) preserva os demais e permanece no resumo", () => {
     renderWithState(reviewingWithSiteAndTrafego());
-    fireEvent.click(screen.getByRole("button", { name: "Remover Site" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover Sites e Lojas Virtuais" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remover" }));
 
     expect(screen.getByRole("heading", { name: "Seu Upgrade está quase pronto!" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Site" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Sites e Lojas Virtuais" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Tráfego Pago" })).toBeTruthy();
   });
 
   it("remover o último serviço a partir do resumo não permite continuar (sai da revisão)", () => {
     renderWithState(reviewingWithSite());
-    fireEvent.click(screen.getByRole("button", { name: "Remover Site" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover Sites e Lojas Virtuais" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remover" }));
 
     expect(screen.queryByRole("heading", { name: "Seu Upgrade está quase pronto!" })).toBeNull();
-    expect(screen.getByText("Selecione um serviço para montarmos a solução ideal para o seu momento.")).toBeTruthy();
+    expect(screen.getByText("Escolha por onde começar. Você pode combinar mais de um serviço.")).toBeTruthy();
   });
 
   it("'Quero receber um retorno' avança para o contato", () => {
@@ -147,19 +152,19 @@ describe("ProjectReview — integração (Etapa 11)", () => {
   it("'Adicionar outro serviço' volta ao seletor, sem perder os serviços confirmados", () => {
     renderWithState(reviewingWithSite());
     fireEvent.click(screen.getByRole("button", { name: /Adicionar outro serviço/ }));
-    expect(screen.getByText("Selecione um serviço para montarmos a solução ideal para o seu momento.")).toBeTruthy();
+    expect(screen.getByText("Escolha por onde começar. Você pode combinar mais de um serviço.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
     // `data-testid` (Fase 19) — o cabeçalho do painel ganhou uma estrutura própria, então
     // `heading.closest("div")` deixou de alcançar o painel inteiro.
     const panel = screen.getByTestId("my-upgrade-panel");
-    expect(within(panel).getByText("Criar um site")).toBeTruthy();
+    expect(within(panel).getByText("Criar ou melhorar meu site")).toBeTruthy();
   });
 
-  it("com os três serviços no projeto, 'Adicionar outro serviço' some (nunca leva a uma escolha vazia)", () => {
+  it("com três dos cinco serviços, a ordem se mantém e ainda dá para adicionar outro", () => {
     renderWithState(reviewingWithAllThree());
-    const headings = screen.getAllByRole("heading", { level: 3 }).map((el) => el.textContent);
-    expect(headings).toEqual(["Site", "Tráfego Pago", "Design e Social Media"]);
-    expect(screen.queryByRole("button", { name: /Adicionar outro serviço/ })).toBeNull();
+    const headings = Array.from(document.querySelectorAll("[data-summary-card] h3")).map((el) => el.textContent);
+    expect(headings).toEqual(["Sites e Lojas Virtuais", "Tráfego Pago", "Design e Social Media"]);
+    expect(screen.getByRole("button", { name: /Adicionar outro serviço/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Quero receber um retorno/ })).toBeTruthy();
   });
 
@@ -172,7 +177,7 @@ describe("ProjectReview — integração (Etapa 11)", () => {
     renderWithState(reviewingWithSiteAndTrafego());
     const card = screen.getByRole("heading", { name: "Tráfego Pago" }).closest("article")!;
     const line = card.querySelector("p")!.textContent!;
-    expect(line).toBe("Serviços•WhatsApp•Nunca anunciei•Investimento mensal em anúncios: Até R$ 1.000");
+    expect(line).toBe("Serviços• WhatsApp• Nunca anunciei• Investimento mensal em anúncios: Até R$ 1.000");
     expect(line).not.toMatch(/undefined|null|nunca_anunciei|••/);
   });
 });

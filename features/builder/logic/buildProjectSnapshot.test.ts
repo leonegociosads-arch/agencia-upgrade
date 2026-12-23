@@ -26,7 +26,7 @@ describe("buildProjectSnapshot", () => {
     };
     const snapshot = buildProjectSnapshot(confirmed);
     const keys = Object.keys(snapshot);
-    expect(keys).toEqual(["services"]);
+    expect(keys).toEqual(["flowVersion", "services"]);
     for (const service of snapshot.services) {
       expect(Object.keys(service).sort()).toEqual(["answers", "serviceId"]);
       for (const value of Object.values(service.answers)) {
@@ -54,6 +54,6 @@ describe("buildProjectSnapshot", () => {
   });
 
   it("projeto vazio produz um snapshot com lista de serviços vazia", () => {
-    expect(buildProjectSnapshot({})).toEqual({ services: [] });
+    expect(buildProjectSnapshot({})).toEqual({ flowVersion: 2, services: [] });
   });
 });

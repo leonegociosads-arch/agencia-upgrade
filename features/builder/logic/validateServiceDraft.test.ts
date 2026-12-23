@@ -9,7 +9,7 @@ describe("validateServiceDraft", () => {
   it("inválido enquanto houver pergunta pendente", () => {
     const result = validateServiceDraft("site", { site_tipo: "ecommerce" });
     expect(result.valid).toBe(false);
-    expect(result.nextQuestionId).toBe("site_recursos");
+    expect(result.nextQuestionId).toBe("site_estrutura");
   });
 
   it("válido quando não há mais pergunta pendente", () => {

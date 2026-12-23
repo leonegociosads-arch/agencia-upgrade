@@ -91,15 +91,15 @@ describe("Atalho 'Fale com a Upgrade' (tela de escolha)", () => {
 describe("'← Voltar' na primeira pergunta", () => {
   it("fica ativo e faz o mesmo que 'Escolher outra área' (volta à escolha de serviço)", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
-    expect(screen.getByText("Que tipo de site você precisa?")).toBeTruthy();
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
+    expect(screen.getByText("Do que você precisa?")).toBeTruthy();
 
     const back = screen.getByRole("button", { name: "← Voltar" });
     expect((back as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(back);
 
     expect(screen.getByText("Escolha o seu")).toBeTruthy();
-    expect(screen.queryByText("Que tipo de site você precisa?")).toBeNull();
+    expect(screen.queryByText("Do que você precisa?")).toBeNull();
   });
 
   it("depois da 1ª resposta, continua voltando à pergunta anterior (sem mudança)", () => {
@@ -116,7 +116,7 @@ describe("Progresso: um sistema só (4 passos da Home + barra do serviço, sem n
     renderBuilder();
     expect(journeyLabel()).toContain("Escolha o que precisa");
 
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     expect(journeyLabel()).toContain("Responda poucas perguntas");
     cleanup();
     window.localStorage.clear();
@@ -129,29 +129,31 @@ describe("Progresso: um sistema só (4 passos da Home + barra do serviço, sem n
 
   it("pergunta normal: barra do serviço, sem '1 de 3'", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     expect(screen.queryByText(/^\d+ de \d+$/)).toBeNull();
-    const bar = screen.getByRole("progressbar", { name: /Progresso em Criar um site/ });
+    const bar = screen.getByRole("progressbar", { name: /Progresso em Criar ou melhorar meu site/ });
     expect(bar.getAttribute("aria-valuenow")).toBe("1");
-    expect(bar.getAttribute("aria-valuemax")).toBe("3");
+    expect(bar.getAttribute("aria-valuemax")).toBe("4");
   });
 
   it("painel especial: sem '03.', sem 'Pergunta do Builder' e sem '2/3' — mesmo rótulo e mesma barra", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Site Institucional"));
+    fireEvent.click(screen.getByText("Apresentação da empresa"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByText("O que esse projeto precisa ter?")).toBeTruthy();
 
     expect(screen.queryByText(/Pergunta do Builder/i)).toBeNull();
     expect(screen.queryByText(/\d+\/\d+/)).toBeNull();
     expect(screen.queryByText(/^0\d\./)).toBeNull();
-    const bar = screen.getByRole("progressbar", { name: /Progresso em Criar um site/ });
-    expect(bar.getAttribute("aria-valuenow")).toBe("2");
+    const bar = screen.getByRole("progressbar", { name: /Progresso em Criar ou melhorar meu site/ });
+    expect(bar.getAttribute("aria-valuenow")).toBe("3");
   });
 
   it("última pergunta do caminho usa o rótulo contextual 'Só mais uma coisa'", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     expect(screen.getByText("Só mais uma coisa")).toBeTruthy();
   });

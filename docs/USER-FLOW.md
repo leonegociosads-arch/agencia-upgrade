@@ -1,5 +1,7 @@
 # USER FLOW — Fluxo Completo de Experiência do Site da Agência Upgrade
 
+> **Atualizado em 23/12/2026:** o site tem cinco serviços e sugestões opcionais. O fluxo geral continua válido; serviços e perguntas mudaram. Fonte atual: `docs/UPGRADE-2.0.md`; onde houver conflito, vale ela.
+
 > Fase 4 do roadmap (revisão). Mapeia a experiência completa do usuário — navegação, decisões, estados
 > e recuperação de erro — **usando como fonte de verdade das perguntas o Upgrade Builder já implementado
 > na Fase 3** (`lib/builder/config/site.ts`, `lib/builder/config/trafego.ts`,

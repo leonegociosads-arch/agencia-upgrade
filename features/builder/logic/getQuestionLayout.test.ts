@@ -13,8 +13,9 @@ function layoutOfNext(serviceId: ServiceId, answers: BuilderAnswers) {
 describe("getQuestionLayout", () => {
   it("Site: só a etapa 3 (site_recursos) usa o painel especial", () => {
     expect(layoutOfNext("site", {})).toEqual({ id: "site_tipo", layout: "default" });
-    expect(layoutOfNext("site", { site_tipo: "ecommerce" })).toEqual({ id: "site_recursos", layout: "browser-panel" });
-    expect(layoutOfNext("site", { site_tipo: "ecommerce", site_recursos: ["pagamento_online"] })).toEqual({
+    expect(layoutOfNext("site", { site_tipo: "ecommerce" })).toEqual({ id: "site_estrutura", layout: "default" });
+    expect(layoutOfNext("site", { site_tipo: "ecommerce", site_estrutura: ["orientacao"] })).toEqual({ id: "site_recursos", layout: "browser-panel" });
+    expect(layoutOfNext("site", { site_tipo: "ecommerce", site_estrutura: ["orientacao"], site_recursos: ["pagamento_online"] })).toEqual({
       id: "site_situacao",
       layout: "default",
     });
@@ -44,6 +45,14 @@ describe("getQuestionLayout", () => {
   ])("Design (%s): a etapa 3 (%s) usa o painel especial", (servico, expectedId) => {
     expect(layoutOfNext("design", {})).toEqual({ id: "design_servico", layout: "default" });
     expect(layoutOfNext("design", { design_servico: servico })).toEqual({ id: expectedId, layout: "browser-panel" });
+  });
+
+  it("Sistemas (como controla hoje) e Automação (como quer que ajude) usam o painel especial", () => {
+    expect(layoutOfNext("sistemas", { sistemas_necessidade: ["estoque"] })).toEqual({ id: "sistemas_controle_atual", layout: "browser-panel" });
+    const semCanais = { automacao_tempo: ["relatorios"], automacao_alvo: ["dados"], automacao_ferramentas: ["nenhuma"] };
+    expect(layoutOfNext("automacao", semCanais)).toEqual({ id: "automacao_ajuda", layout: "browser-panel" });
+    const comCanais = { ...semCanais, automacao_alvo: ["atendimento"], automacao_canais: ["whatsapp"] };
+    expect(layoutOfNext("automacao", comCanais)).toEqual({ id: "automacao_ajuda", layout: "browser-panel" });
   });
 
   it("edição: reabrir a pergunta especial na revisão mantém o painel, mesmo com as seguintes já respondidas", () => {

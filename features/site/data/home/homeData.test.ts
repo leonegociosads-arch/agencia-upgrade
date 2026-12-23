@@ -11,6 +11,7 @@ import {
   SECURITY_CONTENT,
   SERVICE_PATHS,
 } from "./homeContent";
+import { AUTOMATION_CONTENT, INVITE_CONTENT, PROBLEMS, PROBLEMS_CONTENT, SEGMENTS, SEGMENTS_CONTENT, SYSTEMS_CONTENT } from "./homeSolutions";
 import { HOME_PROJECTS } from "./homeProjects";
 import { PLATFORMS } from "./platforms";
 import { HOME_SECTION_IDS, PRIMARY_NAV, builderHref, homeAnchor, projectCaseHref } from "./homeLinks";
@@ -30,10 +31,10 @@ function isValidDestination(href: string): boolean {
   return url.pathname === "/privacidade";
 }
 
-const TOOL_NAMES = /next\.?js|supabase|gsap|webgl|three\.?js|vercel|mercado ?pago|hmac|totp|postgres|kanban|\bapi\b/i;
+const TOOL_NAMES = /next\.?js|supabase|gsap|webgl|three\.?js|vercel|mercado ?pago|hmac|totp|postgres|kanban|\bapi\b|webhook|\bllm\b|\brag\b|\bmcp\b|backend|frontend|multiagente/i;
 
 function allHomeText(): string {
-  return JSON.stringify({ HERO_CONTENT, SERVICE_PATHS, DIFFERENTIALS, SECURITY_CONTENT, PROCESS_STEPS, FAQ_ITEMS, FINAL_CTA_CONTENT, HOME_PROJECTS, PLATFORMS });
+  return JSON.stringify({ HERO_CONTENT, SERVICE_PATHS, DIFFERENTIALS, SECURITY_CONTENT, PROCESS_STEPS, FAQ_ITEMS, FINAL_CTA_CONTENT, HOME_PROJECTS, PLATFORMS, PROBLEMS, PROBLEMS_CONTENT, SYSTEMS_CONTENT, AUTOMATION_CONTENT, SEGMENTS, SEGMENTS_CONTENT, INVITE_CONTENT });
 }
 
 describe("destinos dos CTAs da Home (nenhum link quebrado)", () => {
@@ -50,20 +51,23 @@ describe("destinos dos CTAs da Home (nenhum link quebrado)", () => {
       HERO_CONTENT.primaryCta.href,
       HERO_CONTENT.secondaryCta.href,
       ...SERVICE_PATHS.map((path) => path.href),
+      SYSTEMS_CONTENT.cta.href,
+      AUTOMATION_CONTENT.cta.href,
+      ...SEGMENTS.flatMap((segment) => (segment.references ?? []).map((reference) => reference.href)),
       ...HOME_PROJECTS.map((project) => project.cta.href),
       ...PLATFORMS.flatMap((platform) => (platform.href ? [platform.href] : [])),
     ];
     expect(hrefs.filter((href) => !isValidDestination(href))).toEqual([]);
   });
 
-  it("CTA principal do Hero vai ao Builder e o secundário ao portfólio", () => {
+  it("CTA principal do Hero vai ao Builder e o secundário às soluções", () => {
     expect(HERO_CONTENT.primaryCta.href).toBe("/builder");
-    expect(HERO_CONTENT.secondaryCta.href).toBe(`/#${HOME_SECTION_IDS.projects}`);
+    expect(HERO_CONTENT.secondaryCta.href).toBe(`/#${HOME_SECTION_IDS.services}`);
   });
 
-  it("os 3 caminhos com serviço real abrem o Builder já nele; sistemas abre a escolha (sem caminho próprio ainda)", () => {
+  it("as 5 frentes abrem o Builder já no serviço", () => {
     const byId = Object.fromEntries(SERVICE_PATHS.map((path) => [path.id, path.href]));
-    expect(byId).toEqual({ site: "/builder?servico=site", sistemas: "/builder", trafego: "/builder?servico=trafego", design: "/builder?servico=design" });
+    expect(byId).toEqual(Object.fromEntries(SERVICE_IDS.map((id) => [id, `/builder?servico=${id}`])));
     expect(SERVICE_PATHS.map((path) => path.id)).toEqual([...HOME_SERVICE_PATHS]);
   });
 });
@@ -116,16 +120,16 @@ describe("dados dos cases (portfólio)", () => {
 });
 
 describe("plataformas próprias", () => {
-  it("Upgrade Negócios e Prospekta, com ids de âncora e CTAs do briefing, sem landing page inventada", () => {
+  it("Eleve (âncora antiga mantida) e Prospekta, sem landing page inventada", () => {
     expect(PLATFORMS.map((platform) => [platform.id, platform.cta])).toEqual([
-      ["upgrade-negocios", "Conhecer o Upgrade Negócios"],
+      ["upgrade-negocios", "Conhecer o Eleve"],
       ["prospekta", "Conhecer o Prospekta"],
     ]);
     expect(PLATFORMS.map((platform) => platform.id)).toEqual([...HOME_PLATFORM_IDS]);
     expect(PLATFORMS.every((platform) => platform.href === undefined)).toBe(true);
   });
 
-  it("Upgrade Negócios separa o que está em uso do que é planejado (nada planejado aparece como disponível)", () => {
+  it("Eleve separa o que está em uso do que é planejado (nada planejado aparece como disponível)", () => {
     const negocios = PLATFORMS.find((platform) => platform.id === "upgrade-negocios");
     const status = Object.fromEntries(negocios?.features.map((feature) => [feature.label, feature.status]) ?? []);
     expect(status["Cardápio digital"]).toBe("in_use");
@@ -161,11 +165,25 @@ describe("regras de comunicação", () => {
     expect(text).not.toMatch(/invadid|impede|qualquer ataque|com certeza|todos os sites|bloquei|\b155\b|\b17\b|cenários|testes automáticos|isca|hacker|intelig[eê]ncia artificial/i);
   });
 
+  it("segmentos: referência só com situação declarada, nunca um caso fictício", () => {
+    expect(SEGMENTS).toHaveLength(9);
+    const names = new Set(SEGMENTS.flatMap((segment) => (segment.references ?? []).map((reference) => reference.name)));
+    expect([...names].sort()).toEqual(["Eleve", "Kai Hikari", "MZR Grafix", "SM Design"]);
+    for (const segment of SEGMENTS) {
+      expect(segment.solutions).toHaveLength(4);
+      for (const reference of segment.references ?? []) expect(reference.status).toBeTruthy();
+    }
+  });
+
+  it("sistemas: não promete código-fonte, ausência de mensalidade nem liberdade contratual", () => {
+    expect(JSON.stringify(SYSTEMS_CONTENT)).not.toMatch(/código|mensalidade|contrato|sem custo|para sempre/i);
+  });
+
   it("sem 'em breve', depoimento, número de clientes ou promessa de resultado", () => {
     expect(allHomeText()).not.toMatch(/em breve|depoimento|\+\d+ clientes|garantimos|resultado garantido|\d+% /i);
   });
 
-  it("processo com as 5 etapas do briefing e FAQ com as 7 perguntas", () => {
+  it("processo com as 5 etapas do briefing e FAQ com as 11 perguntas", () => {
     expect(PROCESS_STEPS.map((step) => step.title)).toEqual([
       "Conte o que você precisa",
       "Entendemos o projeto",
@@ -173,7 +191,7 @@ describe("regras de comunicação", () => {
       "Desenvolvemos e validamos",
       "Seu projeto ganha vida",
     ]);
-    expect(FAQ_ITEMS).toHaveLength(7);
-    expect(new Set(FAQ_ITEMS.map((item) => item.id)).size).toBe(7);
+    expect(FAQ_ITEMS).toHaveLength(11);
+    expect(new Set(FAQ_ITEMS.map((item) => item.id)).size).toBe(11);
   });
 });

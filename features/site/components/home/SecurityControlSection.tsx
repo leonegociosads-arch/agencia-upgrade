@@ -32,6 +32,8 @@ const CAPABILITY_ICONS = [
 ];
 
 /**
+ * GUARDADA (Home anterior à 2.0): fora da página, mantida para recuperação. Ver `docs/UPGRADE-2.0.md`.
+ *
  * Seção 05 — Upgrade Security Control (briefing do dono, 26/11/2026). Visualmente diferente do resto
  * da Home (painel escuro com grade fina, "console" de demonstração), mas com a mesma tipografia.
  *

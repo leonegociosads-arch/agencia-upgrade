@@ -9,6 +9,8 @@ import SectionIntro from "./shared/SectionIntro";
 import styles from "./DifferentialsSection.module.css";
 
 /**
+ * GUARDADA (Home anterior à 2.0): fora da página, mantida para recuperação. Ver `docs/UPGRADE-2.0.md`.
+ *
  * Seção 04 — Diferenciais (briefing do dono, 26/11/2026). Composição editorial, não uma grade de
  * atributos: o título fica fixo na coluna da esquerda (só `position: sticky` — nunca prende a
  * rolagem) enquanto os 4 blocos passam à direita, cada um com um EXEMPLO REAL de projeto da Upgrade

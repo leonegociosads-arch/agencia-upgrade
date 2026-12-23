@@ -30,8 +30,10 @@ function renderBuilder() {
 describe("Builder — comportamento de motion/transição (Fase GSAP e Transições)", () => {
   it("1. selecionar uma opção de múltipla escolha não avança sozinho para a próxima cena", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Site Institucional"));
+    fireEvent.click(screen.getByText("Apresentação da empresa"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     expect(screen.getByText("O que esse projeto precisa ter?")).toBeTruthy();
     fireEvent.click(screen.getByText("Somente apresentação e contato"));
@@ -42,8 +44,10 @@ describe("Builder — comportamento de motion/transição (Fase GSAP e Transiç�
 
   it("2. 'Próxima' (painel especial) fica desabilitado sem nenhuma opção marcada, e habilita após marcar uma", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Site Institucional"));
+    fireEvent.click(screen.getByText("Apresentação da empresa"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     const continueButton = screen.getByRole("button", { name: "Próxima" });
     expect((continueButton as HTMLButtonElement).disabled).toBe(true);
@@ -54,8 +58,10 @@ describe("Builder — comportamento de motion/transição (Fase GSAP e Transiç�
 
   it("3. 'Próxima' (painel especial) avança exatamente uma cena (não pula perguntas)", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Site Institucional"));
+    fireEvent.click(screen.getByText("Apresentação da empresa"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByText("Somente apresentação e contato"));
     fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
 
@@ -66,8 +72,10 @@ describe("Builder — comportamento de motion/transição (Fase GSAP e Transiç�
 
   it("4. duplo clique em 'Próxima' (painel especial) não pula duas perguntas", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Site Institucional"));
+    fireEvent.click(screen.getByText("Apresentação da empresa"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByText("Somente apresentação e contato"));
 
     const continueButton = screen.getByRole("button", { name: "Próxima" });
@@ -81,8 +89,10 @@ describe("Builder — comportamento de motion/transição (Fase GSAP e Transiç�
 
   it("5. 'Voltar' retorna à pergunta anterior corretamente", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Site Institucional"));
+    fireEvent.click(screen.getByText("Apresentação da empresa"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByText("Somente apresentação e contato"));
     fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
     expect(screen.getByText("Em que situação está esse projeto?")).toBeTruthy();
@@ -94,8 +104,10 @@ describe("Builder — comportamento de motion/transição (Fase GSAP e Transiç�
 
   it("6. o estado 'selecionado' de uma opção permanece visível depois do clique (não é só a timeline)", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Site Institucional"));
+    fireEvent.click(screen.getByText("Apresentação da empresa"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     const option = screen.getByRole("button", { name: /Somente apresentação e contato/ });
     // "O que esse projeto precisa ter?" usa o painel especial (`ShowcaseQuestionPanel`): o estado
@@ -125,7 +137,7 @@ describe("Builder — comportamento de motion/transição (Fase GSAP e Transiç�
     // `prefers-reduced-motion: reduce` — ver `vitest.setup.ts`); este teste existe só para deixar
     // essa garantia nomeada e explícita, como pedido pela Seção 48, item 10.
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
 
@@ -134,7 +146,7 @@ describe("Builder — comportamento de motion/transição (Fase GSAP e Transiç�
 
   it("11. desmontar o Builder no meio de uma transição não lança erro (cleanup do GSAP)", () => {
     const { unmount } = renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
 
     expect(() => unmount()).not.toThrow();

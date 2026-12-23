@@ -261,6 +261,23 @@ const OPTION_ICONS: Readonly<Record<string, ReactNode>> = {
   "site_recursos:painel_dashboard": DASHBOARD,
   "site_recursos:pagamentos_assinaturas": RECURRING_PAYMENT,
   "site_recursos:integracao_outros_sistemas": NETWORK,
+  "site_recursos:controle_pedidos_producao": DASHBOARD,
+  "site_recursos:pedido_whatsapp": CHAT,
+  "site_recursos:pedido_no_site": BAG,
+  "site_recursos:atualizar_itens": PEN,
+  // Sistemas Sob Medida: como controla hoje.
+  "sistemas_controle_atual:planilhas": FORM,
+  "sistemas_controle_atual:whatsapp_anotacoes": CHAT,
+  "sistemas_controle_atual:ja_uso_sistema": DASHBOARD,
+  "sistemas_controle_atual:varios_sistemas": LAYERS,
+  "sistemas_controle_atual:sem_controle": SEEDLING,
+  // Automação e IA: como quer que ajude.
+  "automacao_ajuda:auxiliar_equipe": USERS,
+  "automacao_ajuda:tarefas_repetitivas": REFRESH,
+  "automacao_ajuda:conectar_ferramentas": PLUG,
+  "automacao_ajuda:interpretar_informacoes": TREND_UP,
+  "automacao_ajuda:parte_processo": TARGET,
+  "automacao_ajuda:entender_possibilidades": QUESTION,
   // Tráfego Pago — etapa 4.
   "trafego_experiencia:nunca_anunciei": SEEDLING,
   "trafego_experiencia:anunciei_algumas_vezes": MEGAPHONE,

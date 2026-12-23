@@ -11,8 +11,9 @@ import { gotoBuilder, selectService, answerSingleChoice, answerMultiChoice, cont
 
 async function confirmEcommerce(page: import("@playwright/test").Page) {
   await gotoBuilder(page);
-  await selectService(page, "Criar um site");
+  await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Loja Virtual / E-commerce");
+  await answerMultiChoice(page, ["Promoções e destaques"]);
   await answerMultiChoice(page, ["Catálogo e pedidos", "Pagamento online"]);
   await answerSingleChoice(page, "Vou criar do zero");
   await continueFromServiceComplete(page);
@@ -27,11 +28,12 @@ test("Seção 9 — editar, mudar o tipo, CANCELAR: o confirmed continua exatame
   await page.getByRole("button", { name: "Fechar Meu Upgrade" }).click();
 
   // Entra em edição e muda o tipo — isso invalida `site_recursos` (Seção 11: dependência recursiva).
-  await selectService(page, "Criar um site");
+  await selectService(page, "Criar ou melhorar meu site");
   await expect(page.getByText(/^Editando/)).toBeVisible();
   // No modo de edição, a tela mostra a revisão com "Alterar" por campo — reabre `site_tipo`.
   await page.getByRole("button", { name: "Alterar" }).first().click();
   await answerSingleChoice(page, "Site Institucional");
+  await answerMultiChoice(page, ["Apresentação da empresa"]);
   // `site_recursos` agora tem opções DIFERENTES (as de site institucional, não mais e-commerce).
   await expect(page.getByRole("button", { name: /^Catálogo e pedidos/ })).toHaveCount(0);
   // `site_situacao` não depende de `site_tipo` — a resposta antiga ("Vou criar do zero") continua
@@ -52,9 +54,10 @@ test("Seção 9 — editar, mudar o tipo, CANCELAR: o confirmed continua exatame
 test("Seção 10 — editar, mudar o tipo, SALVAR: o confirmed passa a refletir a nova escolha", async ({ page }) => {
   await confirmEcommerce(page);
 
-  await selectService(page, "Criar um site");
+  await selectService(page, "Criar ou melhorar meu site");
   await page.getByRole("button", { name: "Alterar" }).first().click();
   await answerSingleChoice(page, "Site Institucional");
+  await answerMultiChoice(page, ["Apresentação da empresa"]);
   await answerMultiChoice(page, ["Formulários ou captação de leads"]);
   await page.getByRole("button", { name: "Confirmar alterações" }).click();
 

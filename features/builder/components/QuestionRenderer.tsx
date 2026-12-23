@@ -12,6 +12,7 @@ import ShowcaseQuestionPanel from "./special/ShowcaseQuestionPanel";
 import TrafficOptionCard, { getOptionCardTone, usesLabOptionCard } from "./optionCards/TrafficOptionCard";
 import { animateAnswersEntry, animateAnswersExit } from "./optionCards/answerMotion";
 import { getVisibleQuestions } from "../logic/getVisibleQuestions";
+import { toggleMultiOption } from "../logic/toggleMultiOption";
 import { validateAnswer } from "../logic/validateAnswer";
 import { buildServiceSummary } from "../logic/buildServiceSummary";
 import { isDraftReadyToAutoSave, useBuilder } from "../state/BuilderContext";
@@ -77,6 +78,13 @@ export default function QuestionRenderer({ serviceId }: QuestionRendererProps) {
       saveServiceDraft();
     }
   }, [state, isEditing, saveServiceDraft, serviceId]);
+
+  // `question_viewed` (Upgrade 2.0): só o id da pergunta. A última vista antes de sair mostra onde a
+  // pessoa desistiu; a resposta nunca é registrada.
+  const questionId = question?.id;
+  useEffect(() => {
+    if (questionId) trackEvent("question_viewed", { serviceId, questionId });
+  }, [serviceId, questionId]);
 
   // Sair do caminho: "Escolher outra área" (configuração nova) ou "Cancelar edição" (edição) — a
   // mesma ação de sempre, agora também usada pelo "Voltar" quando não há pergunta anterior.
@@ -370,7 +378,7 @@ function QuestionOptions({ question, answers, isFirstQuestionOfService, introRef
   useEffect(() => () => void exitTimelineRef.current?.kill(), []);
 
   function toggleMulti(optionId: string) {
-    setPending((prev) => (prev.includes(optionId) ? prev.filter((id) => id !== optionId) : [...prev, optionId]));
+    setPending((prev) => toggleMultiOption(options, prev, optionId));
   }
 
   const hasSelection = question.type === "multi_choice" && pending.length > 0;
@@ -494,6 +502,7 @@ function QuestionOptions({ question, answers, isFirstQuestionOfService, introRef
         className={cx(
           styles.options,
           usesLabCard && styles.optionsCompact,
+          usesLabCard && options.length >= 7 && styles.optionsTwoColumns,
           hasSelection && styles.optionsHasSelection,
           (usesLabCard ? !labEntered : isFirstQuestionOfService) && styles.optionsFirstEntry,
         )}
@@ -528,7 +537,7 @@ function QuestionOptions({ question, answers, isFirstQuestionOfService, introRef
                 key={option.id}
                 className={styles.labOption}
                 index={index}
-                tone={getOptionCardTone(question) ?? "purple"}
+                tone={getOptionCardTone(question)}
                 label={option.label}
                 description={option.description}
                 selected={selected || leavingId === option.id}

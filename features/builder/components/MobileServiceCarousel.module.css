@@ -13,7 +13,7 @@
   }
 }
 
-/* `display:grid` com todos os cards na MESMA célula (`grid-area:1/1` abaixo) é o que permite os 3
+/* `display:grid` com todos os cards na MESMA célula (`grid-area:1/1` abaixo) é o que permite os 5
  * cards ficarem empilhados uns sobre os outros por padrão, sem nenhuma matemática manual de
  * `position:absolute`/centralização — o GSAP só precisa deslocar/rotacionar/escalar cada um a partir
  * dessa base comum. `overflow-x: hidden` (não o shorthand `overflow`) contém o vazamento horizontal
@@ -40,66 +40,82 @@
  * (`ServiceSelectorCard`/`.tilt` mantém `aspect-ratio:1/1`, então a altura acompanha
  * proporcionalmente). Os laterais somem parcialmente por trás dele via `xPercent`/`scale` menores em
  * `styleForAngle` (`MobileServiceCarousel.tsx`), nunca porque este wrapper mudou de tamanho entre
- * eles — os 3 compartilham a MESMA largura base, só a posição/escala aplicada por cima é que
+ * eles — os 5 compartilham a MESMA largura base, só a posição/escala aplicada por cima é que
  * diferencia centro de lateral. */
 .cardWrapper {
   grid-area: 1 / 1;
-  width: min(85vw, 420px);
+  width: min(68vw, 300px);
   transform-style: preserve-3d;
   will-change: transform;
 }
 
-.indicator {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ds-space-4);
-  margin-top: var(--ds-space-2);
+.cardWrapper[data-offstage] {
+  pointer-events: none;
 }
 
-.arrowButton {
+.picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 440px;
+  margin: var(--ds-space-4) auto 0;
+}
+
+.pickerButton {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--ds-radius-full);
-  border: 1px solid var(--ds-color-border);
-  background: rgba(255, 255, 255, 0.04);
+  gap: 5px;
+  min-height: 56px;
+  padding: 8px 0 6px;
+  border: none;
+  border-radius: var(--ds-radius-md);
+  background: none;
   color: var(--ds-color-text-secondary);
-  font-size: 1.1rem;
-  line-height: 1;
+  font: inherit;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.arrowButton:disabled {
-  opacity: 0.4;
-  cursor: default;
+.pickerIcon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(var(--svc-rgb), 0.4);
+  border-radius: 11px;
+  background: rgba(8, 11, 15, 0.8);
+  color: rgb(var(--svc-rgb));
+  transition:
+    background-color var(--ds-duration-normal) var(--ds-easing-base),
+    color var(--ds-duration-normal) var(--ds-easing-base);
 }
 
-.arrowButton:focus-visible {
+.pickerLabel {
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.pickerButton[aria-current] {
+  color: var(--ds-color-text-primary);
+}
+
+.pickerButton[aria-current] .pickerLabel {
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.pickerButton[aria-current] .pickerIcon {
+  background: rgb(var(--svc-rgb));
+  color: #0a0e12;
+}
+
+.pickerButton:focus-visible {
   outline: 2px solid var(--ds-color-focus-ring);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
-/* Só indicativo — os círculos não são tocáveis (Seção "INDICAÇÃO VISUAL": "os três círculos
- * representam os três serviços", só as setas precisam ser interativas), por isso `aria-hidden` no
- * container inteiro em `MobileServiceCarousel.tsx`. */
-.dots {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-}
-
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ds-color-text-disabled);
-  transition: transform 0.25s ease, background-color 0.25s ease;
-}
-
-.dotActive {
-  background: var(--ds-color-text-primary);
-  transform: scale(1.4);
+@media (max-width: 359px) {
+  .pickerLabel {
+    font-size: 0.6875rem;
+  }
 }

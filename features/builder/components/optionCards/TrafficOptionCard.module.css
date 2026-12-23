@@ -78,6 +78,40 @@
   --toc-sweep: rgba(228, 242, 255, 0.95);
 }
 
+/* Tom laranja (caminho Sistemas). */
+.orange {
+  --toc-accent: 255, 138, 41;
+  --toc-accent-hover: 255, 150, 60;
+  --toc-accent-selected: 255, 148, 52;
+  --toc-fill-top: #1d150f;
+  --toc-fill-bottom: #100c09;
+  --toc-fill-hover-top: #291c12;
+  --toc-fill-hover-bottom: #140f0a;
+  --toc-fill-selected-top: #332112;
+  --toc-fill-selected-bottom: #191009;
+  --toc-text: #fbf4ee;
+  --toc-description: rgba(240, 226, 214, 0.62);
+  --toc-indicator: rgba(255, 232, 214, 0.78);
+  --toc-sweep: rgba(255, 238, 224, 0.95);
+}
+
+/* Tom rosa (caminho Automação e IA). */
+.pink {
+  --toc-accent: 255, 91, 168;
+  --toc-accent-hover: 255, 104, 178;
+  --toc-accent-selected: 255, 98, 174;
+  --toc-fill-top: #1d1119;
+  --toc-fill-bottom: #100a0e;
+  --toc-fill-hover-top: #2a1522;
+  --toc-fill-hover-bottom: #150c12;
+  --toc-fill-selected-top: #351729;
+  --toc-fill-selected-bottom: #1a0d15;
+  --toc-text: #fcf0f6;
+  --toc-description: rgba(242, 218, 230, 0.62);
+  --toc-indicator: rgba(255, 220, 236, 0.78);
+  --toc-sweep: rgba(255, 230, 242, 0.95);
+}
+
 .surface {
   position: relative;
   display: grid;

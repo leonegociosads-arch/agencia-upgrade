@@ -5,6 +5,14 @@ vi.mock("@/lib/repositories/leads", () => ({
   createLead: (...args: unknown[]) => createLeadMock(...args),
 }));
 
+const notifyMock = vi.fn();
+vi.mock("@/features/notifications/server/sendLeadNotification", () => ({
+  sendLeadNotification: (...args: unknown[]) => notifyMock(...args),
+}));
+
+const afterMock = vi.fn();
+vi.mock("next/server", () => ({ after: (callback: () => unknown) => afterMock(callback) }));
+
 vi.mock("@/lib/security/getClientIp", () => ({
   getClientIp: () => Promise.resolve("203.0.113.1"),
 }));
@@ -31,14 +39,34 @@ function validPayload(): LeadPayload {
 describe("submitLead (Server Action, Fase 13)", () => {
   beforeEach(() => {
     createLeadMock.mockReset();
+    notifyMock.mockReset();
+    afterMock.mockReset();
     resetRateLimitForTests();
   });
 
   it("TESTE 1 — payload válido é repassado para createLead e o resultado é devolvido", async () => {
-    createLeadMock.mockResolvedValue({ ok: true });
+    createLeadMock.mockResolvedValue({ ok: true, leadId: "lead-1" });
     const result = await submitLead(validPayload());
     expect(result).toEqual({ ok: true });
     expect(createLeadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("aviso por e-mail: só depois do lead salvo, fora da resposta, e o id não volta ao navegador", async () => {
+    createLeadMock.mockResolvedValue({ ok: true, leadId: "lead-1" });
+    expect(await submitLead(validPayload())).toEqual({ ok: true });
+    expect(notifyMock).not.toHaveBeenCalled();
+    afterMock.mock.calls[0]![0]();
+    expect(notifyMock).toHaveBeenCalledWith("lead-1", "automatic");
+  });
+
+  it("aviso por e-mail: não é agendado se o lead não foi salvo ou o envio é inválido", async () => {
+    createLeadMock.mockResolvedValue({ ok: false, message: "x" });
+    await submitLead(validPayload());
+    await submitLead(validPayload(), "bot");
+    const invalid = validPayload();
+    invalid.project.services = [];
+    await submitLead(invalid);
+    expect(afterMock).not.toHaveBeenCalled();
   });
 
   it("TESTE 2 — payload malformado (ex.: sem serviços) é rejeitado antes de chegar em createLead", async () => {
@@ -76,7 +104,7 @@ describe("submitLead (Server Action, Fase 13)", () => {
   });
 
   it("TESTE 5 (Fase 15) — o Lead Score é calculado no servidor e passado para createLead, com o formato correto", async () => {
-    createLeadMock.mockResolvedValue({ ok: true });
+    createLeadMock.mockResolvedValue({ ok: true, leadId: "lead-1" });
     const payload = validPayload();
     await submitLead(payload);
 
@@ -87,7 +115,7 @@ describe("submitLead (Server Action, Fase 13)", () => {
   });
 
   it("TESTE 21 (Fase 15, segurança) — score/tier/breakdown enviados pelo cliente são ignorados; o servidor recalcula", async () => {
-    createLeadMock.mockResolvedValue({ ok: true });
+    createLeadMock.mockResolvedValue({ ok: true, leadId: "lead-1" });
     const payload = validPayload();
     // Simula um cliente malicioso injetando campos que não existem no tipo LeadPayload.
     const tampered = { ...payload, lead_score: 999, lead_score_tier: "PRIORITY", lead_score_breakdown: [] } as unknown as LeadPayload;
@@ -108,13 +136,13 @@ describe("submitLead (Server Action, Fase 13)", () => {
   });
 
   it("TESTE (Etapa 29, Seção 38 — honeypot) — honeypot vazio/ausente não afeta o envio normal", async () => {
-    createLeadMock.mockResolvedValue({ ok: true });
+    createLeadMock.mockResolvedValue({ ok: true, leadId: "lead-1" });
     const result = await submitLead(validPayload(), "");
     expect(result).toEqual({ ok: true });
   });
 
   it("TESTE (Etapa 29, Seção 34 — rate limit) — a 6ª tentativa em 10 minutos do mesmo IP é bloqueada", async () => {
-    createLeadMock.mockResolvedValue({ ok: true });
+    createLeadMock.mockResolvedValue({ ok: true, leadId: "lead-1" });
     for (let i = 0; i < 5; i += 1) {
       const result = await submitLead({ ...validPayload(), meta: { createdAt: new Date().toISOString(), idempotencyKey: `chave-${i}` } });
       expect(result.ok).toBe(true);

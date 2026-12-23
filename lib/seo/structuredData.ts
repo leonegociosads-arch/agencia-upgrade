@@ -30,7 +30,7 @@ export function getOrganizationJsonLd() {
       "@type": "Offer",
       itemOffered: {
         "@type": "Service",
-        name: SERVICES[id].label,
+        name: SERVICES[id].name,
         description: SERVICES[id].shortDescription,
       },
     })),

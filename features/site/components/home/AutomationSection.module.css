@@ -1,0 +1,188 @@
+.section {
+  display: grid;
+  gap: var(--ds-space-12);
+  padding-block: var(--ds-space-24);
+  scroll-margin-top: 72px;
+  --ds-color-accent-text: color-mix(in srgb, var(--svc-accent) 85%, #fff);
+}
+
+.intro {
+  min-width: 0;
+}
+
+.flowBlock {
+  display: grid;
+  gap: var(--ds-space-6);
+}
+
+.flowLabel {
+  margin: 0;
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+/* Trilho ligando as quatro paradas; cada parada na cor de quem faz o trabalho. */
+.flow {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stop {
+  position: relative;
+  padding: 0 0 var(--ds-space-8) 40px;
+}
+
+.stop::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  border: 5px solid #05070a;
+  border-radius: 50%;
+  background: var(--svc-accent);
+  box-shadow: 0 0 0 2px var(--svc-accent), 0 0 20px rgba(var(--svc-rgb), 0.5);
+}
+
+.stop:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 34px;
+  bottom: 0;
+  left: 13px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--svc-accent), rgba(var(--svc-rgb), 0.15));
+}
+
+.role {
+  font-size: var(--ds-font-size-body-sm);
+  font-weight: var(--ds-font-weight-semibold);
+  color: color-mix(in srgb, var(--svc-accent) 75%, #fff);
+}
+
+.stopTitle {
+  margin: 6px 0;
+  font-family: var(--ds-font-display);
+  font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.stopText {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--ds-color-text-secondary);
+}
+
+@media (min-width: 900px) {
+  .flow {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stop {
+    padding: 48px var(--ds-space-6) 0 0;
+  }
+
+  .stop:not(:last-child)::after {
+    top: 18px;
+    right: 8px;
+    bottom: auto;
+    left: 40px;
+    width: auto;
+    height: 2px;
+    background: linear-gradient(90deg, var(--svc-accent), rgba(var(--svc-rgb), 0.15));
+  }
+}
+
+/* ---------- Antes e depois ---------- */
+.changes {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+
+.changesTitle {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem);
+  font-weight: var(--ds-font-weight-bold);
+}
+
+.changeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding-block: var(--ds-space-6);
+  border-top: 1px solid var(--ds-color-border);
+}
+
+.change h4 {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-font-size-body-lg);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.change p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.change p span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--ds-font-size-label);
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-color-text-secondary);
+}
+
+.before {
+  color: var(--ds-color-text-secondary);
+}
+
+.after {
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: rgba(var(--svc-rgb), 0.1);
+}
+
+.after span {
+  color: color-mix(in srgb, var(--svc-accent) 72%, #fff) !important;
+}
+
+@media (min-width: 860px) {
+  .change {
+    grid-template-columns: 0.7fr 1fr 1.15fr;
+    gap: var(--ds-space-8);
+    align-items: center;
+  }
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-4) var(--ds-space-6);
+}
+
+.footer p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: var(--ds-font-size-body-sm);
+  line-height: 1.6;
+  color: var(--ds-color-text-secondary);
+}
+
+@media (max-width: 640px) {
+  .section {
+    gap: var(--ds-space-8);
+    padding-block: var(--ds-space-16);
+  }
+}

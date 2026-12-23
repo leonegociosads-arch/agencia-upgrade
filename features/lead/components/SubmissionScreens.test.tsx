@@ -66,7 +66,7 @@ describe("Tela de sucesso", () => {
     // Na barra da janela e no progresso geral do cabeçalho (todos os passos concluídos).
     expect(screen.getAllByText("Projeto enviado").length).toBeGreaterThanOrEqual(1);
     const list = screen.getByText("O que você montou").nextElementSibling as HTMLElement;
-    expect(within(list).getByText("Site")).toBeTruthy();
+    expect(within(list).getByText("Sites e Lojas Virtuais")).toBeTruthy();
     expect(within(list).getByText("Tráfego Pago")).toBeTruthy();
     expect(screen.getByText(/ficou registrado com a Upgrade/)).toBeTruthy();
     expect(screen.getByText(/O que acontece agora: a equipe da Upgrade analisa/)).toBeTruthy();

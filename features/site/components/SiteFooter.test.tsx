@@ -13,12 +13,12 @@ afterEach(() => {
 describe("SiteFooter (Fase 19)", () => {
   it("mostra marca, colunas (serviços, projetos, plataformas, contato), links legais e o ano corrente", () => {
     render(<SiteFooter />);
-    expect(screen.getByText(/Agência criativa e de tecnologia/)).toBeTruthy();
+    expect(screen.getByText(/Marketing, tecnologia e soluções inteligentes/)).toBeTruthy();
     for (const title of ["Serviços", "Projetos", "Plataformas", "Contato"]) expect(screen.getByText(title)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Todos os projetos" }).getAttribute("href")).toBe("/projetos");
     expect(screen.getByRole("link", { name: "Kai Hikari" }).getAttribute("href")).toBe("/projetos#kai-hikari");
-    expect(screen.getByRole("link", { name: "Upgrade Negócios" }).getAttribute("href")).toBe("/#upgrade-negocios");
-    expect(screen.getByRole("link", { name: "Tráfego pago" }).getAttribute("href")).toBe("/builder?servico=trafego");
+    expect(screen.getByRole("link", { name: "Eleve" }).getAttribute("href")).toBe("/#upgrade-negocios");
+    expect(screen.getByRole("link", { name: "Tráfego Pago" }).getAttribute("href")).toBe("/builder?servico=trafego");
     expect(screen.getByRole("link", { name: "Privacidade" })).toBeTruthy();
     expect(screen.getByText(new RegExp(String(new Date().getFullYear())))).toBeTruthy();
   });

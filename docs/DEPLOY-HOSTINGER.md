@@ -11,7 +11,7 @@ ao carregar `next.config.ts`.
 | Versão do Node | **22 ou superior** (o site declara `engines.node >= 22`) |
 | Comando de build | `npm run build:webpack` |
 | Comando de início | `npm run start` |
-| Variáveis de ambiente | as mesmas da Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL` (opcionais: `NEXT_PUBLIC_GA4_MEASUREMENT_ID`, `NEXT_PUBLIC_META_PIXEL_ID`, `NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_RESPONSE_TIME`) |
+| Variáveis de ambiente | as mesmas da Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL` (opcionais: `NEXT_PUBLIC_GA4_MEASUREMENT_ID`, `NEXT_PUBLIC_META_PIXEL_ID`, `NEXT_PUBLIC_WHATSAPP_NUMBER`, `NEXT_PUBLIC_RESPONSE_TIME`). Aviso por e-mail: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `BUILDER_NOTIFICATION_EMAIL` (`docs/EMAIL-NOTIFICATIONS.md`) |
 
 O servidor precisa de acesso de saída ao registro do npm durante o build (veja "SWC" abaixo).
 

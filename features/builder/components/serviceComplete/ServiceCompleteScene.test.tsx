@@ -18,7 +18,7 @@ function renderBuilder() {
 }
 
 async function completeSiteQuickly() {
-  fireEvent.click(screen.getByText("Criar um site"));
+  fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
   fireEvent.click(screen.getByText("Ainda não sei"));
   fireEvent.click(screen.getByText("Vou criar do zero"));
   await screen.findByRole("heading", { name: /Serviço adicionado/ });
@@ -39,7 +39,7 @@ describe("Tela 'Serviço adicionado' (ServiceCompleteScene)", () => {
   it("aparece ao concluir um serviço, dizendo qual foi", async () => {
     renderBuilder();
     await completeSiteQuickly();
-    expect(screen.getByText(/Seu serviço de Site foi configurado com sucesso/)).toBeTruthy();
+    expect(screen.getByText(/Sites e Lojas Virtuais já está no seu projeto/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Adicionar outro serviço/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Finalizar meu projeto" })).toBeTruthy();
   });
@@ -59,7 +59,7 @@ describe("Tela 'Serviço adicionado' (ServiceCompleteScene)", () => {
     await completeSiteQuickly();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar meu projeto" }));
     expect(await screen.findByRole("heading", { name: "Seu Upgrade está quase pronto!" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Site" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Sites e Lojas Virtuais" })).toBeTruthy();
     // Só o serviço configurado aparece (nunca os três fixos da arte de referência).
     expect(screen.queryByRole("heading", { name: "Tráfego Pago" })).toBeNull();
   });
@@ -76,10 +76,10 @@ describe("Tela 'Serviço adicionado' (ServiceCompleteScene)", () => {
     await completeSiteQuickly();
     fireEvent.click(screen.getByRole("button", { name: /Adicionar outro serviço/ }));
     await completeTrafego();
-    expect(screen.getByText(/Seu serviço de Tráfego pago foi configurado com sucesso/)).toBeTruthy();
+    expect(screen.getByText(/Tráfego Pago já está no seu projeto/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar meu projeto" }));
     expect(await screen.findByRole("heading", { name: "Seu Upgrade está quase pronto!" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Site" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Sites e Lojas Virtuais" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Tráfego Pago" })).toBeTruthy();
   });
 

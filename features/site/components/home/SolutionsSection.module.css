@@ -1,0 +1,186 @@
+.section {
+  display: grid;
+  gap: var(--ds-space-12);
+  padding-block: var(--ds-space-16) var(--ds-space-24);
+  scroll-margin-top: 72px;
+}
+
+.intro {
+  min-width: 0;
+}
+
+/* 3 + 2: cartões de baixo mais largos (imagem ao lado do texto), todos com o mesmo peso visual. */
+.grid {
+  display: grid;
+  gap: var(--ds-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(var(--svc-rgb), 0.32);
+  border-radius: var(--ds-radius-lg);
+  background: linear-gradient(180deg, rgba(var(--svc-rgb), 0.09), rgba(var(--svc-rgb), 0.02) 60%), #0a0e13;
+  color: var(--ds-color-text-primary);
+  text-decoration: none;
+  transition:
+    border-color var(--ds-duration-normal) var(--ds-easing-base),
+    transform var(--ds-duration-normal) var(--ds-easing-emphasized);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--svc-accent);
+  outline-offset: 3px;
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  padding: var(--ds-space-6) var(--ds-space-6) 0;
+}
+
+.art {
+  width: min(100%, 230px);
+  height: auto;
+  transition: transform var(--ds-duration-slow) var(--ds-easing-emphasized);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-6);
+}
+
+.name {
+  font-size: var(--ds-font-size-body-sm);
+  font-weight: var(--ds-font-weight-semibold);
+  color: color-mix(in srgb, var(--svc-accent) 72%, #fff);
+}
+
+.title {
+  font-family: var(--ds-font-display);
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.description {
+  font-size: var(--ds-font-size-body-sm);
+  line-height: 1.6;
+  color: var(--ds-color-text-secondary);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin-top: auto;
+  padding-top: var(--ds-space-4);
+  font-size: var(--ds-font-size-body-sm);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.arrow {
+  flex: none;
+  color: var(--svc-accent);
+  transition: transform var(--ds-duration-normal) var(--ds-easing-emphasized);
+}
+
+.note {
+  margin: calc(var(--ds-space-6) * -1) 0 0;
+  font-size: var(--ds-font-size-body-sm);
+  color: var(--ds-color-text-secondary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    border-color: var(--svc-accent);
+    transform: translateY(-4px);
+  }
+
+  .card:hover .art {
+    transform: scale(1.05);
+  }
+
+  .card:hover .arrow {
+    transform: translateX(4px);
+  }
+}
+
+.card:active {
+  transform: scale(0.985);
+}
+
+/* Celular: desenho pequeno ao lado do nome, para as cinco frentes não virarem cinco telas. */
+@media (max-width: 639px) {
+  .section {
+    gap: var(--ds-space-8);
+    padding-block: var(--ds-space-12) var(--ds-space-16);
+  }
+
+  .card {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .stage {
+    padding: var(--ds-space-6) 0 0 var(--ds-space-3);
+  }
+
+  .body {
+    padding: var(--ds-space-4) var(--ds-space-4) var(--ds-space-4) var(--ds-space-3);
+  }
+
+  .title {
+    font-size: 1.125rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .item {
+    grid-column: span 3;
+  }
+
+  .item:nth-child(5) {
+    grid-column: span 6;
+  }
+}
+
+@media (min-width: 1024px) {
+  .item {
+    grid-column: span 2;
+  }
+
+  .item:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+
+  .item:nth-child(n + 4) .card {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .item:nth-child(n + 4) .stage {
+    padding: var(--ds-space-6) 0 var(--ds-space-6) var(--ds-space-6);
+  }
+}

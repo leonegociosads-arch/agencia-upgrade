@@ -59,6 +59,26 @@ export const NUCLEUS_THEMES: Record<"default" | ServiceId, NucleusTheme> = {
     ],
     nucleusColor: [160, 225, 255],
   },
+  sistemas: {
+    backgroundCenter: "#170f0a",
+    backgroundEdge: "#050302",
+    particleColors: [
+      [255, 196, 140],
+      [255, 160, 90],
+      [255, 232, 214],
+    ],
+    nucleusColor: [255, 205, 160],
+  },
+  automacao: {
+    backgroundCenter: "#1a0a16",
+    backgroundEdge: "#050206",
+    particleColors: [
+      [255, 170, 215],
+      [255, 110, 180],
+      [255, 226, 240],
+    ],
+    nucleusColor: [255, 180, 220],
+  },
 };
 
 export interface NucleusLayer {

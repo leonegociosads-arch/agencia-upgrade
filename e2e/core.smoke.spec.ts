@@ -12,8 +12,8 @@ test("Home carrega com header, hero e footer", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   // CTA do cabeçalho (nova Home, 26/11/2026). No celular ele continua na barra, ao lado do menu.
-  await expect(page.getByRole("banner").getByRole("link", { name: "Montar meu Upgrade" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Começar meu projeto" }).first()).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Monte seu Upgrade" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Conheça nossas soluções" }).first()).toBeVisible();
   await expect(page.getByRole("contentinfo")).toBeAttached();
 });
 

@@ -1,4 +1,5 @@
 import { SERVICES } from "@/features/builder/data/services";
+import { RECOMMENDATION_RULES } from "@/features/builder/data/recommendations";
 import { buildServiceSummary } from "@/features/builder/logic/buildServiceSummary";
 import type { ProjectSnapshot, ServiceReviewSummary } from "@/features/builder/types";
 
@@ -18,7 +19,30 @@ import type { ProjectSnapshot, ServiceReviewSummary } from "@/features/builder/t
 export function buildAdminProjectSummary(project: ProjectSnapshot): ServiceReviewSummary[] {
   return project.services.map((service) => ({
     serviceId: service.serviceId,
-    title: SERVICES[service.serviceId].label,
-    items: buildServiceSummary(service.serviceId, service.answers),
+    // Serviço que esta versão do site não conhece (lead gravado por outra versão): mostra o id em vez de
+    // derrubar a página inteira.
+    title: SERVICES[service.serviceId]?.name ?? service.serviceId,
+    items: SERVICES[service.serviceId] ? buildServiceSummary(service.serviceId, service.answers) : [],
   }));
+}
+
+export interface AcceptedRecommendationSummary {
+  id: string;
+  /** Serviço que entrou no projeto por causa da sugestão. */
+  title: string;
+  /** O motivo que a pessoa leu ao aceitar. `null` = regra que esta versão do site não conhece mais. */
+  reason: string | null;
+}
+
+/** Sugestões do Builder que a pessoa aceitou, em texto legível para o detalhe do lead. */
+export function buildAcceptedRecommendations(project: ProjectSnapshot): AcceptedRecommendationSummary[] {
+  return (project.acceptedRecommendations ?? []).map((id) => {
+    const rule = RECOMMENDATION_RULES.find((candidate) => candidate.id === id);
+    return { id, title: rule ? SERVICES[rule.target].name : id, reason: rule?.reason ?? null };
+  });
+}
+
+/** Lead sem `flowVersion` foi enviado antes da Upgrade 2.0 (fluxo 1, com três serviços). */
+export function describeFlowVersion(project: ProjectSnapshot): string {
+  return project.flowVersion === undefined ? "1 (antes da Upgrade 2.0)" : String(project.flowVersion);
 }

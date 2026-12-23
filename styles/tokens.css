@@ -221,3 +221,26 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================== PILARES (Upgrade 2.0) ==============================
+ * Cor de cada serviço, num lugar só. Quem precisa dela põe `data-service="<id>"` no elemento e usa
+ * `--svc-rgb` (com alpha) ou `--svc-accent`. A cor nunca é o único sinal: nome, número e ilustração
+ * também identificam o pilar. As cinco foram escolhidas para não se confundirem lado a lado. */
+[data-service="site"] {
+  --svc-rgb: 34, 214, 112;
+}
+[data-service="trafego"] {
+  --svc-rgb: 164, 92, 255;
+}
+[data-service="design"] {
+  --svc-rgb: 56, 156, 255;
+}
+[data-service="sistemas"] {
+  --svc-rgb: 255, 138, 41;
+}
+[data-service="automacao"] {
+  --svc-rgb: 255, 91, 168;
+}
+[data-service] {
+  --svc-accent: rgb(var(--svc-rgb));
+}

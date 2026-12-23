@@ -14,14 +14,16 @@ const confirmedSite: BuilderState["confirmedServices"] = {
 };
 
 describe("parseServicePreselection", () => {
-  it("aceita só os 3 serviços reais (sem diferenciar maiúsculas e espaços)", () => {
+  it("aceita só os 5 serviços reais (sem diferenciar maiúsculas e espaços)", () => {
     expect(parseServicePreselection("site")).toBe("site");
     expect(parseServicePreselection(" Trafego ")).toBe("trafego");
     expect(parseServicePreselection("design")).toBe("design");
+    expect(parseServicePreselection("sistemas")).toBe("sistemas");
+    expect(parseServicePreselection("automacao")).toBe("automacao");
   });
 
   it("ignora valores desconhecidos, vazios ou ausentes", () => {
-    expect(parseServicePreselection("sistemas")).toBeNull();
+    expect(parseServicePreselection("video")).toBeNull();
     expect(parseServicePreselection("<script>")).toBeNull();
     expect(parseServicePreselection("")).toBeNull();
     expect(parseServicePreselection(null)).toBeNull();

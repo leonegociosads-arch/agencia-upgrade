@@ -1,5 +1,6 @@
+import { SERVICES } from "@/features/builder/data/services";
 import type { Differential, FaqItem, ProcessStep, ServicePath } from "./types";
-import { builderHref, homeAnchor } from "./homeLinks";
+import { MAIN_CTA_LABEL, builderHref, homeAnchor } from "./homeLinks";
 
 /**
  * Copy da nova Home (briefing do dono, 26/11/2026). Os textos de título, apoio, cards, processo,
@@ -12,72 +13,70 @@ import { builderHref, homeAnchor } from "./homeLinks";
  */
 
 export const HERO_CONTENT = {
-  eyebrow: "Agência criativa & tecnologia",
-  headline: "Sua ideia merece mais do que um site comum.",
-  headlineComplement: "Merece um Upgrade.",
-  subheadline:
-    "Desenvolvemos sites, lojas virtuais e sistemas personalizados que unem design, tecnologia e estratégia. Também ajudamos empresas a crescer com tráfego pago, identidade visual e conteúdo.",
-  primaryCta: { label: "Começar meu projeto", href: builderHref() },
-  secondaryCta: { label: "Explorar projetos", href: homeAnchor("projects") },
-  note: "Conte o que você precisa em poucas etapas. Sem compromisso.",
-  /** Microcopy: as frentes da agência, numa linha (o que o visitante procura, sem jargão). */
-  capabilities: ["Sites", "Lojas virtuais", "Sistemas sob medida", "Tráfego pago", "Identidade visual", "Social media"],
+  eyebrow: "Marketing e tecnologia",
+  headline: "O próximo nível",
+  headlineComplement: "da sua empresa.",
+  subheadline: "Marketing, tecnologia e soluções inteligentes para sua empresa vender mais, trabalhar melhor e crescer.",
+  primaryCta: { label: MAIN_CTA_LABEL, href: builderHref() },
+  secondaryCta: { label: "Conheça nossas soluções", href: homeAnchor("services") },
+  note: "Conte o que você precisa em poucas perguntas. Sem compromisso.",
+  /** As cinco frentes, numa linha curta. */
+  capabilities: ["Sites", "Tráfego pago", "Design", "Sistemas", "Automação e IA"],
 } as const;
 
 export const NEEDS_CONTENT = {
-  headline: "O que você quer tirar do papel?",
-  support:
-    "Seja para criar uma presença digital, desenvolver uma ideia ou conquistar mais clientes, encontramos o caminho certo para o seu negócio.",
-  /** Microcopy: o que acontece ao clicar (Builder contextualizado). */
-  note: "Cada caminho abre o Builder da Upgrade já na área certa. Você pode somar outros serviços depois.",
+  headline: "Cinco frentes. Um projeto do seu tamanho.",
+  support: "Contrate só o que precisa agora, ou combine. Uma empresa pequena pode começar por uma única frente.",
+  note: "Cada cartão abre o Builder já na área certa. Você pode somar outras depois.",
 } as const;
 
-/**
- * Os 4 caminhos. Sites, tráfego e design abrem o Builder com o serviço já escolhido. Sistemas ainda
- * não têm um caminho próprio no Builder (pendência registrada em `docs/DECISIONS.md`): o card abre o
- * Builder na escolha de serviços, e a dica mostra onde a ideia de sistema já cabe hoje (o serviço
- * "Criar um site" tem a opção "Plataforma / Sistema", com login, painel e integrações).
- */
+/** As cinco frentes (mesmos ids e nomes do Builder). Cada cartão abre o Builder já no serviço. */
 export const SERVICE_PATHS: readonly ServicePath[] = [
   {
     id: "site",
-    category: "Sites e e-commerce",
-    title: "Preciso de um site",
-    description: "Sites institucionais, lojas virtuais, landing pages, cardápios digitais e agendamentos.",
-    cta: "Explorar soluções",
+    category: SERVICES.site.name,
+    title: "Sua empresa pronta para ser encontrada",
+    description: "Sites, lojas virtuais, páginas de venda, catálogos e cardápios digitais, novos ou refeitos.",
+    cta: SERVICES.site.label,
     href: builderHref("site"),
   },
   {
-    id: "sistemas",
-    category: "Sistemas personalizados",
-    title: "Tenho uma ideia de sistema",
-    description: "Plataformas, aplicações web, ferramentas de gestão e produtos digitais desenvolvidos sob medida.",
-    cta: "Tirar minha ideia do papel",
-    href: builderHref(),
-    hint: "No Builder, escolha “Criar um site” e depois “Plataforma / Sistema”.",
-  },
-  {
     id: "trafego",
-    category: "Tráfego pago",
-    title: "Quero atrair mais clientes",
-    description: "Campanhas e estratégias para alcançar as pessoas certas e gerar oportunidades para seu negócio.",
-    cta: "Conhecer tráfego pago",
+    category: SERVICES.trafego.name,
+    title: "Mais gente certa chegando até você",
+    description: "Anúncios no Google, no Instagram e no Facebook, planejados para o seu público e a sua região.",
+    cta: SERVICES.trafego.label,
     href: builderHref("trafego"),
   },
   {
     id: "design",
-    category: "Design e social media",
-    title: "Quero valorizar minha marca",
-    description: "Identidade visual, design, conteúdo para redes sociais, criativos e edição de vídeos.",
-    cta: "Conhecer soluções criativas",
+    category: SERVICES.design.name,
+    title: "Uma marca que mostra o seu valor",
+    description: "Identidade visual, redes sociais, criativos para anúncios e edição dos vídeos que você já gravou.",
+    cta: SERVICES.design.label,
     href: builderHref("design"),
+  },
+  {
+    id: "sistemas",
+    category: SERVICES.sistemas.name,
+    title: "A empresa inteira sob controle",
+    description: "Pedidos, produção, estoque, clientes e finanças em um sistema desenhado para a sua rotina.",
+    cta: SERVICES.sistemas.label,
+    href: builderHref("sistemas"),
+  },
+  {
+    id: "automacao",
+    category: SERVICES.automacao.name,
+    title: "O trabalho repetitivo no automático",
+    description: "Avisos, lembretes, primeiras respostas e relatórios com menos trabalho manual.",
+    cta: SERVICES.automacao.label,
+    href: builderHref("automacao"),
   },
 ];
 
 export const PORTFOLIO_CONTENT = {
   headline: "Projetos que não ficam só na ideia.",
-  support:
-    "Cada negócio tem seus desafios. Conheça algumas das soluções que desenvolvemos para transformar necessidades em experiências digitais.",
+  support: "Lojas, cardápios e painéis feitos para negócios reais, cada um com a situação em que está hoje.",
   allProjectsCta: "Ver todos os projetos",
 } as const;
 
@@ -143,13 +142,13 @@ export const SECURITY_CONTENT = {
 } as const;
 
 export const PLATFORMS_CONTENT = {
-  eyebrow: "Tecnologia que também criamos",
-  headline: "Desenvolvemos soluções para desafios que vão além de um site.",
+  eyebrow: "Produtos próprios",
+  headline: "Também criamos os nossos próprios produtos.",
 } as const;
 
 export const PROCESS_CONTENT = {
   headline: "Da primeira conversa ao seu projeto no ar.",
-  cta: { label: "Começar meu projeto", href: builderHref() },
+  cta: { label: MAIN_CTA_LABEL, href: builderHref() },
 } as const;
 
 export const PROCESS_STEPS: readonly ProcessStep[] = [
@@ -176,57 +175,72 @@ export const PROCESS_STEPS: readonly ProcessStep[] = [
   },
 ];
 
-/**
- * FAQ do briefing. "O Builder mostra o preço na hora?": conferido em 26/11/2026 — o Builder NÃO
- * calcula valor (a única faixa em reais é o investimento mensal em anúncios que o próprio cliente
- * informa em Tráfego), então a resposta do briefing vale como está.
- */
+/** FAQ da 2.0. O Builder não calcula valor nem prazo: nenhuma resposta promete o contrário. */
 export const FAQ_ITEMS: readonly FaqItem[] = [
   {
-    id: "programar",
-    question: "Preciso saber programar para desenvolver um sistema?",
+    id: "combinar",
+    question: "Posso combinar serviços?",
+    answer: "Sim. Você pode escolher uma frente ou juntar várias no mesmo projeto, como loja virtual, anúncios e controle de pedidos.",
+  },
+  {
+    id: "um-servico",
+    question: "Posso contratar só um site ou só um design?",
+    answer: "Sim. Cada serviço pode ser contratado sozinho. Se depois fizer sentido, você soma outros.",
+  },
+  {
+    id: "tecnologia",
+    question: "Preciso entender de tecnologia?",
+    answer: "Não. Você explica o que acontece na sua empresa e o que gostaria de melhorar. A parte técnica fica com a Upgrade.",
+  },
+  {
+    id: "sistema-personalizado",
+    question: "O que é um sistema personalizado?",
     answer:
-      "Não. Você pode apresentar sua ideia e explicar o problema que deseja resolver. A Upgrade ajuda a avaliar as possibilidades e estruturar uma proposta de desenvolvimento.",
+      "É uma ferramenta feita para a rotina da sua empresa. Em vez de se adaptar a telas prontas, você usa etapas, campos e relatórios que combinam com o seu trabalho.",
   },
   {
-    id: "segmentos",
-    question: "Vocês trabalham com diferentes segmentos?",
+    id: "melhorar-sistema",
+    question: "Já uso um sistema. Posso melhorar o que tenho?",
     answer:
-      "Podemos avaliar projetos de comércio, alimentação, serviços, profissionais liberais e negócios digitais. Cada proposta considera as necessidades específicas do projeto.",
+      "Podemos avaliar. Às vezes vale ligar o sistema atual a outras ferramentas, às vezes vale criar só a parte que falta, e às vezes vale trocar. A resposta depende do que o seu sistema permite.",
   },
   {
-    id: "funcionalidades",
-    question: "Meu site pode ter agendamento, pedidos ou área administrativa?",
-    answer: "Sim. Essas funcionalidades podem ser desenvolvidas conforme as necessidades e o escopo contratado.",
+    id: "integrar",
+    question: "Vocês integram ferramentas que já uso?",
+    answer: "Quando a ferramenta permite, sim. Verificamos isso antes de propor a solução.",
   },
   {
-    id: "servicos-separados",
-    question: "Posso contratar apenas design ou tráfego pago?",
-    answer: "Sim. Os serviços podem ser contratados separadamente ou combinados.",
+    id: "automatizar",
+    question: "O que posso automatizar?",
+    answer: "Tarefas que se repetem e seguem uma regra: avisos, lembretes, primeiras respostas, organização de informações e relatórios.",
+  },
+  {
+    id: "desenvolvimento",
+    question: "Como funciona o desenvolvimento?",
+    answer: "Entendemos a necessidade, apresentamos uma proposta com o que será entregue, desenvolvemos por etapas e você aprova antes da entrega.",
+  },
+  {
+    id: "depois-de-enviar",
+    question: "O que acontece depois que envio meu projeto?",
+    answer: "A equipe da Upgrade analisa suas respostas e entra em contato pelos dados que você informou para entender os detalhes.",
+  },
+  {
+    id: "alterar",
+    question: "Posso alterar minhas escolhas?",
+    answer: "Sim. Antes de enviar, você pode editar, remover ou somar serviços. Depois, os ajustes são combinados na conversa.",
   },
   {
     id: "custo",
-    question: "Quanto custa desenvolver um site ou sistema?",
-    answer:
-      "O investimento depende do tipo de projeto, das funcionalidades e da complexidade. Após entender sua necessidade, preparamos uma proposta.",
-  },
-  {
-    id: "prazo",
-    question: "Quanto tempo leva para ficar pronto?",
-    answer: "O prazo varia conforme o escopo. A previsão é definida durante a elaboração da proposta.",
-  },
-  {
-    id: "preco-builder",
-    question: "O Builder mostra o preço na hora?",
-    answer: "O Builder ajuda a organizar as informações do seu projeto e facilita a elaboração de uma proposta personalizada.",
+    question: "Quanto custa e quanto tempo leva?",
+    answer: "Depende do tipo de projeto e do que ele precisa ter. Valor e previsão de prazo fazem parte da proposta, depois que entendemos a sua necessidade.",
   },
 ];
 
 export const FINAL_CTA_CONTENT = {
-  eyebrow: "O próximo projeto pode ser o seu",
-  headline: "Toda grande ideia precisa de um primeiro passo.",
+  eyebrow: "Próximo passo",
+  headline: "Qual é o próximo nível da sua empresa?",
   support:
-    "Seja um site, uma loja virtual, um sistema próprio ou uma estratégia para crescer, conte para nós o que você tem em mente.",
+    "Vender mais, organizar a casa ou ganhar tempo: conte o que você precisa e a Upgrade ajuda a encontrar o caminho.",
   note: "Poucas perguntas. Sem compromisso.",
   contactLead: "Prefere conversar diretamente?",
   contactCta: "Fale com a Upgrade.",
@@ -234,4 +248,4 @@ export const FINAL_CTA_CONTENT = {
 
 /** Rodapé: descrição curta da marca (microcopy, a partir do posicionamento do briefing). */
 export const FOOTER_DESCRIPTION =
-  "Agência criativa e de tecnologia. Sites, lojas virtuais, sistemas sob medida, tráfego pago, identidade visual e conteúdo.";
+  "Marketing, tecnologia e soluções inteligentes para sua empresa vender mais, trabalhar melhor e crescer.";

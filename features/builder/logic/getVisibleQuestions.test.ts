@@ -28,7 +28,7 @@ describe("getVisibleQuestions (Etapa 9)", () => {
 
   it("preserva a ordem declarada das perguntas (Site, e-commerce)", () => {
     const ids = getVisibleQuestions("site", { site_tipo: "ecommerce" }).map((q) => q.id);
-    expect(ids).toEqual(["site_tipo", "site_recursos", "site_situacao"]);
+    expect(ids).toEqual(["site_tipo", "site_estrutura", "site_recursos", "site_situacao"]);
   });
 
   it("Site: site_recursos some da lista visível quando site_tipo = 'Ainda não sei' (não existe pergunta técnica extra)", () => {

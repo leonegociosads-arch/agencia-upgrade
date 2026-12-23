@@ -1,3 +1,5 @@
+import { BUILDER_FLOW_VERSION } from "../data/flowVersion";
+import { getEffectiveAcceptedRecommendations } from "./recommendations";
 import { cloneAnswers } from "../utils/cloneAnswers";
 import type { MyUpgrade, ProjectSnapshot, ServiceId, UpgradeItem } from "../types";
 
@@ -14,11 +16,14 @@ import type { MyUpgrade, ProjectSnapshot, ServiceId, UpgradeItem } from "../type
  *
  * Deliberadamente sem dados pessoais do lead: isso só existe a partir da Etapa 12.
  */
-export function buildProjectSnapshot(confirmedServices: MyUpgrade): ProjectSnapshot {
+export function buildProjectSnapshot(confirmedServices: MyUpgrade, acceptedRecommendations: readonly string[] = []): ProjectSnapshot {
+  const accepted = getEffectiveAcceptedRecommendations(confirmedServices, acceptedRecommendations);
   return {
+    flowVersion: BUILDER_FLOW_VERSION,
     services: (Object.entries(confirmedServices) as [ServiceId, UpgradeItem][]).map(([serviceId, item]) => ({
       serviceId,
       answers: cloneAnswers(item.answers),
     })),
+    ...(accepted.length > 0 ? { acceptedRecommendations: accepted } : {}),
   };
 }

@@ -32,6 +32,8 @@ export const SCENE_CUTSCENE_PRESETS = {
   site: { ...BASE_PRESET, accent: "#2db958" },
   traffic: { ...BASE_PRESET, accent: "#8225c1" },
   design: { ...BASE_PRESET, accent: "#027ecf" },
+  systems: { ...BASE_PRESET, accent: "#e8701a" },
+  automation: { ...BASE_PRESET, accent: "#d92f86" },
 } satisfies Record<string, SceneCutscenePreset>;
 
 export type SceneCutscenePresetName = keyof typeof SCENE_CUTSCENE_PRESETS;

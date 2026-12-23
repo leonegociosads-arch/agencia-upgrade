@@ -20,7 +20,7 @@ describe("AnalyticsOverview (Fase 17 — Visão geral do admin)", () => {
 
     expect(screen.getByText("100")).toBeTruthy(); // Visitas
     expect(screen.getByText("50")).toBeTruthy(); // Iniciaram o Builder
-    expect(screen.getByText(/Serviço mais escolhido no período: Criar um site/)).toBeTruthy();
+    expect(screen.getByText(/Serviço mais escolhido no período: Criar ou melhorar meu site/)).toBeTruthy();
   });
 
   it("passos sem dado nenhum aparecem como 0, nunca undefined/NaN", () => {

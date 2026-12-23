@@ -707,6 +707,28 @@
   --lab-sel-border: color-mix(in srgb, var(--showcase-accent) 70%, #042a5e);
 }
 
+.labOrange {
+  --lab-rgb: 255, 138, 41;
+  --lab-back-border: rgba(240, 180, 130, 0.42);
+  --lab-bar: linear-gradient(90deg, #ffb878 0%, #f5811f 100%);
+  --lab-slab: linear-gradient(180deg, #ffb878 0%, #f5811f 55%, #b9570c 100%);
+  --lab-hover-bg: linear-gradient(180deg, #fffaf6 0%, #fcf2e9 100%);
+  --lab-hover-shadow: rgba(110, 55, 10, 0.12);
+  --lab-icon-hover: #6b3508;
+  --lab-sel-border: color-mix(in srgb, var(--showcase-accent) 70%, #5e2a04);
+}
+
+.labPink {
+  --lab-rgb: 255, 91, 168;
+  --lab-back-border: rgba(240, 150, 195, 0.42);
+  --lab-bar: linear-gradient(90deg, #ff9dcb 0%, #ee3f92 100%);
+  --lab-slab: linear-gradient(180deg, #ff9dcb 0%, #ee3f92 55%, #a81f61 100%);
+  --lab-hover-bg: linear-gradient(180deg, #fff8fb 0%, #fceef5 100%);
+  --lab-hover-shadow: rgba(110, 15, 60, 0.12);
+  --lab-icon-hover: #7a1244;
+  --lab-sel-border: color-mix(in srgb, var(--showcase-accent) 70%, #5e0a34);
+}
+
 /* Saindo: nenhum clique chega aos botões (a trava de verdade está no JS; isto evita hover/press). */
 .lab[data-leaving] button {
   pointer-events: none;

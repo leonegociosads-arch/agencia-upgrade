@@ -29,6 +29,8 @@ const CUTSCENE_PRESET: Record<ServiceId, SceneCutscenePresetName> = {
   site: "site",
   trafego: "traffic",
   design: "design",
+  sistemas: "systems",
+  automacao: "automation",
 };
 
 // Duração total do "apertar" do card antes da cortina começar a subir.
@@ -76,8 +78,8 @@ export interface ServiceSelectorProps {
 
 /**
  * Tela de escolha de serviço (WF-03) — versão cinematográfica ("Escolha o seu Upgrade", pedido do
- * usuário fora da sequência de Etapas numeradas; ver `docs/DECISIONS.md`). Mostra sempre as 3
- * categorias, nunca uma quarta — o link para quem chega indeciso é secundário e sai do Builder
+ * usuário fora da sequência de Etapas numeradas; ver `docs/DECISIONS.md`). Mostra sempre os 5
+ * pilares (Upgrade 2.0) — o link para quem chega indeciso é secundário e sai do Builder
  * (docs/USER-FLOW.md, Seção 12), sem abrir pergunta nenhuma.
  *
  * Nenhuma regra de negócio nova: a decisão entre `startNewService`/`startEditingService` e o evento
@@ -119,7 +121,7 @@ export default function ServiceSelector({ onToggleMyUpgrade, onResetSession }: S
         .from(`.${styles.entranceEyebrow}`, { opacity: 0, y: 12, duration: 0.35 }, "-=0.15")
         .from(`.${styles.entranceTitle}`, { opacity: 0, y: 18, scale: 0.97, duration: 0.45 }, "-=0.2")
         .from(`.${styles.entranceSubtitle}`, { opacity: 0, y: 10, duration: 0.35 }, "-=0.25")
-        .from(`.${styles.entranceCard}`, { opacity: 0, y: 28, scale: 0.94, duration: 0.45, stagger: 0.12 }, "-=0.15");
+        .from(`.${styles.entranceCard}`, { opacity: 0, y: 28, scale: 0.94, duration: 0.45, stagger: 0.08 }, "-=0.15");
     }, sceneRef);
     return () => ctx.revert();
   }, [reducedMotion]);
@@ -180,7 +182,7 @@ export default function ServiceSelector({ onToggleMyUpgrade, onResetSession }: S
   // (`scale` do `.floatOuter` é livre — a flutuação só usa y/rotate ali, o hover usa o botão).
   function pulseCard(serviceId: ServiceId) {
     if (reducedMotion) return;
-    const button = sceneRef.current?.querySelector<HTMLElement>(`button[aria-label="${SERVICES[serviceId].label}"]`);
+    const button = sceneRef.current?.querySelector<HTMLElement>(`button[aria-label^="${SERVICES[serviceId].label}"]`);
     const target = button?.parentElement;
     if (!target) return;
     gsap.fromTo(
@@ -227,14 +229,12 @@ export default function ServiceSelector({ onToggleMyUpgrade, onResetSession }: S
           <p className={cx(styles.eyebrow, styles.entranceEyebrow)}>Escolha o seu</p>
           <h1 className={cx(styles.title, styles.entranceTitle)}>Upgrade.</h1>
           <p className={cx(styles.subtitle, styles.entranceSubtitle)}>
-            Selecione um serviço para montarmos a solução ideal para o seu momento.
+            Escolha por onde começar. Você pode combinar mais de um serviço.
           </p>
         </div>
 
-        {/* Desktop (≥900px) — fileira estática de sempre, intocada (pedido do usuário: "a versão
-         * desktop já está correta e não deve ser alterada"). No mobile quem assume é o carrossel
-         * abaixo — só um dos dois é renderizado por vez (ver `useIsMobileViewport` no topo deste
-         * arquivo). */}
+        {/* Desktop (≥900px): os cinco lado a lado (3 + 2 até 1180px). No mobile quem assume é o
+         * carrossel — só um dos dois é renderizado por vez (`useIsMobileViewport`). */}
         {isMobileViewport ? (
           /* Mobile — seletor circular "estilo videogame" (pedido do usuário: cards cortados demais
            * e sem gesto de navegação na fileira estática anterior). Reaproveita o MESMO
@@ -255,9 +255,9 @@ export default function ServiceSelector({ onToggleMyUpgrade, onResetSession }: S
           />
         ) : (
           <div ref={cardsParallaxRef} className={styles.cardsRow}>
-            {SERVICE_IDS.map((serviceId) => (
+            {SERVICE_IDS.map((serviceId, index) => (
               <div key={serviceId} className={cx(styles.cardSlot, styles.entranceCard)}>
-                <ServiceSelectorCard {...cardProps(serviceId)} />
+                <ServiceSelectorCard {...cardProps(serviceId)} index={index} />
               </div>
             ))}
           </div>

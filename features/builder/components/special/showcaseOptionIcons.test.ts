@@ -6,9 +6,12 @@ import { getShowcaseOptionIcon } from "./showcaseOptionIcons";
 
 /** Todos os caminhos que chegam numa pergunta com o painel especial. */
 const SPECIAL_PATHS: Array<[ServiceId, BuilderAnswers]> = [
-  ["site", { site_tipo: "landing_page" }],
-  ["site", { site_tipo: "ecommerce" }],
-  ["site", { site_tipo: "sistema_plataforma" }],
+  ["site", { site_tipo: "landing_page", site_estrutura: ["orientacao"] }],
+  ["site", { site_tipo: "catalogo_cardapio", site_estrutura: ["orientacao"] }],
+  ["site", { site_tipo: "reformulacao", site_reforma: ["orientacao"] }],
+  ["site", { site_tipo: "ecommerce", site_estrutura: ["orientacao"] }],
+  ["sistemas", { sistemas_necessidade: ["estoque"] }],
+  ["automacao", { automacao_tempo: ["relatorios"], automacao_alvo: ["dados"], automacao_ferramentas: ["nenhuma"] }],
   ["trafego", { trafego_negocio: "servicos", trafego_destino: "whatsapp" }],
   ["design", { design_servico: "identidade_visual" }],
   ["design", { design_servico: "design_redes_sociais" }],

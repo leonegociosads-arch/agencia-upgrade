@@ -14,39 +14,39 @@ afterEach(cleanup);
 describe("BuilderExperiencePoc (Prova de Conceito — Builder)", () => {
   it("Cena 1 mostra as 3 categorias reais, e Avançar começa desabilitado", () => {
     render(<BuilderExperiencePoc />);
-    expect(screen.getByText("Criar um site")).not.toBeNull();
+    expect(screen.getByText("Criar ou melhorar meu site")).not.toBeNull();
     expect(screen.getByText("Atrair mais clientes")).not.toBeNull();
-    expect(screen.getByText("Fortalecer minha marca e conteúdo")).not.toBeNull();
+    expect(screen.getByText("Fortalecer minha marca")).not.toBeNull();
     expect((screen.getByRole("button", { name: "Avançar para a próxima cena" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("selecionar um card NÃO avança sozinho — só habilita o botão Avançar", () => {
     render(<BuilderExperiencePoc />);
-    fireEvent.click(screen.getByRole("button", { name: /Criar um site/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Criar ou melhorar meu site/ }));
 
     // continua na Cena 1
     expect(screen.getByText("Por onde você quer começar?")).not.toBeNull();
-    expect((screen.getByRole("button", { name: /Criar um site/ }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByRole("button", { name: /Criar ou melhorar meu site/ }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
     expect((screen.getByRole("button", { name: "Avançar para a próxima cena" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("clicar Avançar depois de selecionar Site leva à pergunta real 'Que tipo de site você precisa?'", () => {
+  it("clicar Avançar depois de selecionar Site leva à pergunta real 'Do que você precisa?'", () => {
     render(<BuilderExperiencePoc />);
-    fireEvent.click(screen.getByRole("button", { name: /Criar um site/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Criar ou melhorar meu site/ }));
     fireEvent.click(screen.getByRole("button", { name: "Avançar para a próxima cena" }));
 
-    expect(screen.getByText("Que tipo de site você precisa?")).not.toBeNull();
+    expect(screen.getByText("Do que você precisa?")).not.toBeNull();
     expect(screen.getByText("Landing Page")).not.toBeNull();
   });
 
   it("Voltar retorna à Cena 1 mantendo a escolha anterior selecionada", () => {
     render(<BuilderExperiencePoc />);
-    fireEvent.click(screen.getByRole("button", { name: /Criar um site/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Criar ou melhorar meu site/ }));
     fireEvent.click(screen.getByRole("button", { name: "Avançar para a próxima cena" }));
     fireEvent.click(screen.getByRole("button", { name: "Voltar para a cena anterior" }));
 
     expect(screen.getByText("Por onde você quer começar?")).not.toBeNull();
-    expect((screen.getByRole("button", { name: /Criar um site/ }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByRole("button", { name: /Criar ou melhorar meu site/ }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("trocar de serviço na Cena 1 mostra a pergunta correspondente ao NOVO serviço na Cena 2", () => {
@@ -59,7 +59,7 @@ describe("BuilderExperiencePoc (Prova de Conceito — Builder)", () => {
 
   it("na Cena 2, selecionar uma opção habilita Avançar; avançar leva à Cena 3 (fim da prova)", () => {
     render(<BuilderExperiencePoc />);
-    fireEvent.click(screen.getByRole("button", { name: /Criar um site/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Criar ou melhorar meu site/ }));
     fireEvent.click(screen.getByRole("button", { name: "Avançar para a próxima cena" }));
     expect((screen.getByRole("button", { name: "Avançar para a próxima cena" }) as HTMLButtonElement).disabled).toBe(true);
 
@@ -72,14 +72,14 @@ describe("BuilderExperiencePoc (Prova de Conceito — Builder)", () => {
 
   it("'Reiniciar prova' na Cena 3 volta ao início, limpo", () => {
     render(<BuilderExperiencePoc />);
-    fireEvent.click(screen.getByRole("button", { name: /Criar um site/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Criar ou melhorar meu site/ }));
     fireEvent.click(screen.getByRole("button", { name: "Avançar para a próxima cena" }));
     fireEvent.click(screen.getByRole("button", { name: /Landing Page/ }));
     fireEvent.click(screen.getByRole("button", { name: "Avançar para a próxima cena" }));
     fireEvent.click(screen.getByRole("button", { name: "Reiniciar prova" }));
 
     expect(screen.getByText("Por onde você quer começar?")).not.toBeNull();
-    expect((screen.getByRole("button", { name: /Criar um site/ }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("false");
+    expect((screen.getByRole("button", { name: /Criar ou melhorar meu site/ }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("false");
     expect((screen.getByRole("button", { name: "Avançar para a próxima cena" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -90,7 +90,7 @@ describe("BuilderExperiencePoc (Prova de Conceito — Builder)", () => {
 
   it("desmonta sem lançar erro em qualquer cena", () => {
     const { unmount } = render(<BuilderExperiencePoc />);
-    fireEvent.click(screen.getByRole("button", { name: /Criar um site/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Criar ou melhorar meu site/ }));
     fireEvent.click(screen.getByRole("button", { name: "Avançar para a próxima cena" }));
     expect(() => unmount()).not.toThrow();
   });

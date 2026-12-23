@@ -1,5 +1,7 @@
 # BUSINESS RULES — Regras de Triagem, Resumo e Entrega Comercial
 
+> **Atualizado em 23/12/2026:** o site tem cinco serviços e sugestões opcionais. A regra "sem sugestões entre serviços" foi substituída. Fonte atual: `docs/UPGRADE-2.0.md`; onde houver conflito, vale ela.
+
 > Fase 5 do roadmap (corrigida). Define a lógica que o Upgrade Builder usa para exibir perguntas
 > condicionalmente, validar respostas, montar o resumo do projeto e preparar os dados para a captura de
 > lead. Nenhuma regra aqui foi implementada em código.

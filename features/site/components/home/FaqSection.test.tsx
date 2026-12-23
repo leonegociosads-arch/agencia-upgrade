@@ -7,11 +7,11 @@ import { FAQ_ITEMS } from "../../data/home/homeContent";
 afterEach(cleanup);
 
 describe("FaqSection (nova Home, acordeão acessível)", () => {
-  it("lista as 7 perguntas do briefing, cada uma como botão dentro de um h3, todas fechadas", () => {
+  it("lista as 11 perguntas, cada uma como botão dentro de um h3, todas fechadas", () => {
     render(<FaqSection />);
     expect(screen.getByRole("heading", { level: 2, name: "Perguntas frequentes" })).toBeTruthy();
     const buttons = FAQ_ITEMS.map((item) => screen.getByRole("button", { name: item.question }));
-    expect(buttons).toHaveLength(7);
+    expect(buttons).toHaveLength(11);
     for (const button of buttons) {
       expect(button.getAttribute("aria-expanded")).toBe("false");
       expect(button.closest("h3")).not.toBeNull();
@@ -20,12 +20,12 @@ describe("FaqSection (nova Home, acordeão acessível)", () => {
 
   it("botão e resposta ficam ligados (aria-controls → region com aria-labelledby); a resposta já está no HTML", () => {
     render(<FaqSection />);
-    const button = screen.getByRole("button", { name: "O Builder mostra o preço na hora?" });
+    const button = screen.getByRole("button", { name: "O que é um sistema personalizado?" });
     const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
     expect(panel).not.toBeNull();
     expect(panel?.getAttribute("role")).toBe("region");
     expect(panel?.getAttribute("aria-labelledby")).toBe(button.id);
-    expect(panel?.textContent).toMatch(/organizar as informações do seu projeto/);
+    expect(panel?.textContent).toMatch(/feita para a rotina da sua empresa/);
   });
 
   it("abre e fecha pelo clique (e várias podem ficar abertas)", () => {

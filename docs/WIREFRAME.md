@@ -1,5 +1,7 @@
 # WIREFRAME — Wireframe Funcional do Site da Agência Upgrade
 
+> **Atualizado em 23/12/2026:** o site tem cinco serviços e sugestões opcionais. As telas da Home e do Builder mudaram; os princípios continuam. Fonte atual: `docs/UPGRADE-2.0.md`; onde houver conflito, vale ela.
+
 > Fase 7 do roadmap. Wireframe **funcional**, não visual: define telas, elementos, hierarquia, navegação
 > e quantidade de informação — nunca cor, tipografia, tokens de design ou motion avançado. Usa como fonte
 > de verdade tudo já decidido em `docs/USER-FLOW.md`, `docs/USER-FLOW-DIAGRAM.md`,

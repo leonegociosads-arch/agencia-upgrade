@@ -16,7 +16,7 @@ test("remover o último (e único) serviço volta ao estado vazio", async ({ pag
   await completeSiteQuickly(page);
   await continueFromServiceComplete(page);
   await openMyUpgrade(page);
-  await page.getByRole("button", { name: "Remover Criar um site" }).click();
+  await page.getByRole("button", { name: "Remover Criar ou melhorar meu site" }).click();
   await page.getByRole("button", { name: "Remover", exact: true }).click();
   await expect(page.getByText("Seu Upgrade ainda está vazio.")).toBeVisible();
 });
@@ -35,8 +35,8 @@ test("remover um serviço intermediário entre 3 preserva os outros dois", async
   await page.getByRole("button", { name: "Remover", exact: true }).click();
 
   await expect(myUpgradeText(page, "2 serviços")).toBeVisible();
-  await expect(myUpgradeText(page, "Criar um site")).toBeVisible();
-  await expect(myUpgradeText(page, "Fortalecer minha marca e conteúdo")).toBeVisible();
+  await expect(myUpgradeText(page, "Criar ou melhorar meu site")).toBeVisible();
+  await expect(myUpgradeText(page, "Fortalecer minha marca")).toBeVisible();
   await expect(myUpgradeText(page, "Atrair mais clientes")).toHaveCount(0);
 });
 
@@ -46,7 +46,7 @@ test("cancelar a remoção no diálogo não remove nada", async ({ page }) => {
   await continueFromServiceComplete(page);
   await openMyUpgrade(page);
 
-  await page.getByRole("button", { name: "Remover Criar um site" }).click();
+  await page.getByRole("button", { name: "Remover Criar ou melhorar meu site" }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -61,7 +61,7 @@ test("editar a partir de Meu Upgrade e voltar preserva os demais serviços confi
   await continueFromServiceComplete(page);
   await openMyUpgrade(page);
 
-  await page.getByRole("button", { name: "Editar Criar um site" }).click();
+  await page.getByRole("button", { name: "Editar Criar ou melhorar meu site" }).click();
   await expect(page.getByText(/^Editando/)).toBeVisible();
   await page.getByRole("button", { name: "Cancelar edição" }).click();
 

@@ -47,7 +47,7 @@ async function waitForPersistedLeadDraftName(expectedName: string) {
 describe("Persistência de sessão do Builder (Fase 14) — integração via BuilderShell", () => {
   it("TESTE MANUAL A (automatizado) — refresh no meio de uma pergunta recupera o progresso", async () => {
     const first = renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     await screen.findByText("Em que situação está esse projeto?");
     await waitForPersistedSave();
@@ -59,13 +59,13 @@ describe("Persistência de sessão do Builder (Fase 14) — integração via Bui
 
   it("TESTE MANUAL B (automatizado) — Site confirmado + Tráfego parcial sobrevivem a um refresh", async () => {
     const first = renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
 
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     fireEvent.click(screen.getByText("Atrair mais clientes"));
     await waitForPersistedSave();
     first.unmount();
@@ -75,23 +75,25 @@ describe("Persistência de sessão do Builder (Fase 14) — integração via Bui
     // pergunta inicial dele, não o seletor; e o Site confirmado continua no painel Meu Upgrade.
     await screen.findByText("O que você quer divulgar?");
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
-    expect(screen.getByText("Criar um site")).toBeTruthy();
+    expect(screen.getByText("Criar ou melhorar meu site")).toBeTruthy();
   });
 
   it("TESTE MANUAL C (automatizado) — editar sem salvar, refresh: confirmed original, draft alterado, edição pendente", async () => {
     const first = renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Loja Virtual / E-commerce"));
+    fireEvent.click(screen.getByText("Promoções e destaques"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByText("Catálogo e pedidos"));
     fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
 
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
     fireEvent.click(screen.getByRole("button", { name: /Editar/ }));
-    await screen.findByText("Editando Criar um site");
+    await screen.findByText("Editando Criar ou melhorar meu site");
 
     // "Editando" mostra um resumo com "Alterar" por pergunta — reabre o campo antes de escolher
     // uma opção nova (mesmo padrão usado no script de verificação manual da Etapa 12).
@@ -103,17 +105,17 @@ describe("Persistência de sessão do Builder (Fase 14) — integração via Bui
     first.unmount();
 
     renderBuilder();
-    expect(await screen.findByText("Editando Criar um site")).toBeTruthy();
+    expect(await screen.findByText("Editando Criar ou melhorar meu site")).toBeTruthy();
   });
 
   it("TESTE MANUAL D (automatizado) — nome e empresa preenchidos no contato sobrevivem a um refresh", async () => {
     const first = renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
     fireEvent.click(screen.getByRole("button", { name: "Finalizar projeto" }));
     await screen.findByRole("heading", { name: "Seu Upgrade está quase pronto!" });
@@ -133,7 +135,7 @@ describe("Persistência de sessão do Builder (Fase 14) — integração via Bui
 
   it("mensagem discreta 'Seu progresso foi recuperado.' aparece depois de restaurar uma sessão válida", async () => {
     const first = renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     await waitForPersistedSave();
     first.unmount();
 
@@ -143,21 +145,21 @@ describe("Persistência de sessão do Builder (Fase 14) — integração via Bui
 
   it("nenhuma sessão salva: não mostra a mensagem de recuperação", async () => {
     renderBuilder();
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     expect(screen.queryByText("Seu progresso foi recuperado.")).toBeNull();
   });
 
   it("TESTE — 'Começar de novo' limpa confirmed, draft, leadDraft e o storage", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
     await waitForPersistedSave();
 
     fireEvent.click(screen.getByText("Começar de novo"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     expect(screen.queryByText("Meu Upgrade (1)")).toBeNull();
     await waitFor(() => {
       const raw = localStorage.getItem(BUILDER_SESSION_STORAGE_KEY);
@@ -168,12 +170,12 @@ describe("Persistência de sessão do Builder (Fase 14) — integração via Bui
 
   it("TESTE MANUAL G (automatizado) — SUCCESS sobrevive a um refresh; 'Iniciar novo projeto' limpa a sessão", async () => {
     const first = renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
     fireEvent.click(screen.getByRole("button", { name: "Finalizar projeto" }));
     await screen.findByRole("heading", { name: "Seu Upgrade está quase pronto!" });
@@ -193,7 +195,7 @@ describe("Persistência de sessão do Builder (Fase 14) — integração via Bui
     expect(await screen.findByText("Recebemos seu projeto.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Iniciar novo projeto" }));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     await waitFor(() => {
       const raw = localStorage.getItem(BUILDER_SESSION_STORAGE_KEY);
       expect(raw === null || JSON.parse(raw).builder.step === "choosing_service").toBe(true);

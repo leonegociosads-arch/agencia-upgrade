@@ -53,12 +53,12 @@ describe("HeroSection (UPGRADE CORE)", () => {
     render(<HeroSection />);
 
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1.textContent).toBe("Sua ideia merece mais do que um site comum. Merece um Upgrade.");
-    expect(screen.getByText("Agência criativa & tecnologia")).not.toBeNull();
-    expect(screen.getByText(/Desenvolvemos sites, lojas virtuais e sistemas personalizados/)).not.toBeNull();
-    expect(screen.getByRole("link", { name: "Começar meu projeto" }).getAttribute("href")).toBe("/builder");
-    expect(screen.getByRole("link", { name: "Explorar projetos" }).getAttribute("href")).toBe("/#projetos");
-    expect(screen.getByText("Conte o que você precisa em poucas etapas. Sem compromisso.")).not.toBeNull();
+    expect(h1.textContent).toBe("O próximo nível da sua empresa.");
+    expect(screen.getByText("Marketing e tecnologia")).not.toBeNull();
+    expect(screen.getByText(/vender mais, trabalhar melhor e crescer/)).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Monte seu Upgrade" }).getAttribute("href")).toBe("/builder");
+    expect(screen.getByRole("link", { name: "Conheça nossas soluções" }).getAttribute("href")).toBe("/#servicos");
+    expect(screen.getByText("Conte o que você precisa em poucas perguntas. Sem compromisso.")).not.toBeNull();
   });
 
   it("a seção é rotulada pelo H1 e o palco é decorativo (aria-hidden), antes do texto", () => {
@@ -77,15 +77,15 @@ describe("HeroSection (UPGRADE CORE)", () => {
 
   it("cada CTA dispara UM evento home_hero_cta_click com o id fixo do botão", () => {
     render(<HeroSection />);
-    const start = screen.getByRole("link", { name: "Começar meu projeto" });
-    const explore = screen.getByRole("link", { name: "Explorar projetos" });
+    const start = screen.getByRole("link", { name: "Monte seu Upgrade" });
+    const explore = screen.getByRole("link", { name: "Conheça nossas soluções" });
     start.addEventListener("click", (e) => e.preventDefault());
     explore.addEventListener("click", (e) => e.preventDefault());
     fireEvent.click(start);
     fireEvent.click(explore);
     expect(trackEvent).toHaveBeenCalledTimes(2);
     expect(trackEvent).toHaveBeenNthCalledWith(1, "home_hero_cta_click", { cta: "start_project" });
-    expect(trackEvent).toHaveBeenNthCalledWith(2, "home_hero_cta_click", { cta: "explore_projects" });
+    expect(trackEvent).toHaveBeenNthCalledWith(2, "home_hero_cta_click", { cta: "explore_solutions" });
   });
 
   it("com motion reduzido, o conteúdo nunca fica oculto e o motor recebe reducedMotion", async () => {

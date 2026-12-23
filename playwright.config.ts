@@ -19,7 +19,10 @@ import { defineConfig, devices } from "@playwright/test";
  * WebKit e dois viewports mobile — o suficiente para pegar uma quebra específica de motor/viewport
  * sem multiplicar o tempo total de execução por 5.
  */
-const PORT = 3100;
+// `E2E_PORT` aponta para um servidor já no ar (sempre iniciado com `E2E_TEST_MODE=true`). Contra o build de
+// produção (`next start`), rode só Chromium/Firefox: o WebKit força HTTPS por causa do CSP e não abre em
+// `http://localhost` (`next.config.mjs`).
+const PORT = Number(process.env.E2E_PORT ?? 3100);
 
 export default defineConfig({
   testDir: "./e2e",

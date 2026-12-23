@@ -25,20 +25,20 @@ function renderBuilder() {
 describe("Builder — integração básica de componentes", () => {
   it("ServiceSelector: escolher um serviço inicia o mini-fluxo de perguntas daquele serviço", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
-    expect(screen.getByText("Que tipo de site você precisa?")).toBeTruthy();
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
+    expect(screen.getByText("Do que você precisa?")).toBeTruthy();
   });
 
   it("QuestionRenderer: selecionar uma resposta avança para a próxima pergunta correta", () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     expect(screen.getByText("Em que situação está esse projeto?")).toBeTruthy();
   });
 
   it("ServiceReview: concluir o mini-fluxo salva e o serviço aparece como configurado", async () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
 

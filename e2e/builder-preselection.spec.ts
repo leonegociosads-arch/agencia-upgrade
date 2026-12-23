@@ -15,7 +15,7 @@ test("sessão nova: ?servico=trafego abre direto a 1ª pergunta de Tráfego e li
 });
 
 test("valor desconhecido é ignorado: o Builder abre na escolha de serviços", async ({ page }) => {
-  await page.goto("/builder?servico=sistemas");
+  await page.goto("/builder?servico=nao-existe");
   await dismissConsentBanner(page);
   await expect(page.getByRole("heading", { name: "Upgrade." })).toBeVisible();
   await expect(page).toHaveURL(/\/builder$/);
@@ -31,7 +31,7 @@ test("serviço já confirmado não é duplicado nem apagado; outro serviço come
   await dismissConsentBanner(page);
   await expect(page.getByRole("heading", { name: "Upgrade." })).toBeVisible();
   await openMyUpgrade(page);
-  await expect(myUpgradeText(page, "Criar um site")).toHaveCount(1);
+  await expect(myUpgradeText(page, "Criar ou melhorar meu site")).toHaveCount(1);
   await page.getByRole("button", { name: "Fechar Meu Upgrade" }).click();
 
   // Pedir Design começa Design, e o Site continua no Meu Upgrade.
@@ -39,7 +39,7 @@ test("serviço já confirmado não é duplicado nem apagado; outro serviço come
   await dismissConsentBanner(page);
   await expect(page.getByRole("heading", { name: "O que sua marca precisa?" })).toBeVisible();
   await page.getByRole("button", { name: /^Meu Upgrade/ }).click();
-  await expect(myUpgradeText(page, "Criar um site")).toBeVisible();
+  await expect(myUpgradeText(page, "Criar ou melhorar meu site")).toBeVisible();
 });
 
 test("rascunho em andamento não é interrompido por um link com ?servico", async ({ page }) => {

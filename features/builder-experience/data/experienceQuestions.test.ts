@@ -4,7 +4,7 @@ import { getExperienceQuestionPreview } from "./experienceQuestions";
 describe("getExperienceQuestionPreview (Prova de Conceito — Builder)", () => {
   it("retorna a primeira pergunta real de Site, com suas opções aprovadas", () => {
     const preview = getExperienceQuestionPreview("site");
-    expect(preview.title).toBe("Que tipo de site você precisa?");
+    expect(preview.title).toBe("Do que você precisa?");
     expect(preview.options.some((option) => option.id === "landing_page")).toBe(true);
     expect(preview.options.some((option) => option.id === "nao_sei")).toBe(true);
   });
