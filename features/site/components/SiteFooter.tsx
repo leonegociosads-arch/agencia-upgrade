@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import OpenConsentPreferencesButton from "@/features/privacy/components/OpenConsentPreferencesButton";
+import { SERVICES, SERVICE_IDS } from "@/features/builder/data/services";
 import { getContactChannels } from "@/lib/contact/siteContact";
 import ContactIcon from "@/features/design-system/components/ContactIcon";
 import { FOOTER_DESCRIPTION } from "../data/home/homeContent";
-import { BUILDER_PATH, MAIN_CTA_LABEL, PRIVACY_PATH, PROJECTS_PATH, builderHref, homeAnchor, projectCaseHref } from "../data/home/homeLinks";
+import { BUILDER_PATH, MAIN_CTA_LABEL, PRIVACY_PATH, PROJECTS_PATH, builderHref, projectCaseHref } from "../data/home/homeLinks";
 import { PLATFORMS } from "../data/home/platforms";
 import styles from "./SiteFooter.module.css";
 
@@ -18,12 +19,7 @@ interface FooterLink {
  * Builder já no serviço, a seção da Home, cases reais de `/projetos` e as âncoras das plataformas
  * (o `id` do painel de cada uma). Nenhuma rede social, endereço, CNPJ ou contato inventado.
  */
-const SERVICE_LINKS: readonly FooterLink[] = [
-  { label: "Sites e e-commerce", href: builderHref("site") },
-  { label: "Sistemas personalizados", href: homeAnchor("services") },
-  { label: "Tráfego pago", href: builderHref("trafego") },
-  { label: "Design e social media", href: builderHref("design") },
-];
+const SERVICE_LINKS: readonly FooterLink[] = SERVICE_IDS.map((id) => ({ label: SERVICES[id].name, href: builderHref(id) }));
 
 const PROJECT_LINKS: readonly FooterLink[] = [
   { label: "Todos os projetos", href: PROJECTS_PATH },
@@ -31,10 +27,7 @@ const PROJECT_LINKS: readonly FooterLink[] = [
   { label: "Kai Hikari", href: projectCaseHref("kai-hikari") },
 ];
 
-const PLATFORM_LINKS: readonly FooterLink[] = [
-  ...PLATFORMS.map((platform) => ({ label: platform.name, href: `/#${platform.id}` })),
-  { label: "Security Control", href: homeAnchor("security") },
-];
+const PLATFORM_LINKS: readonly FooterLink[] = PLATFORMS.map((platform) => ({ label: platform.name, href: `/#${platform.id}` }));
 
 /** Footer (Fase 19; reorganizado na nova Home). Server Component: só o botão de preferências de
  * privacidade é cliente (`OpenConsentPreferencesButton`, um `<button>` que reabre o `ConsentBanner`).

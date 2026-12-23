@@ -182,7 +182,7 @@ export default function ServiceSelector({ onToggleMyUpgrade, onResetSession }: S
   // (`scale` do `.floatOuter` é livre — a flutuação só usa y/rotate ali, o hover usa o botão).
   function pulseCard(serviceId: ServiceId) {
     if (reducedMotion) return;
-    const button = sceneRef.current?.querySelector<HTMLElement>(`button[aria-label="${SERVICES[serviceId].label}"]`);
+    const button = sceneRef.current?.querySelector<HTMLElement>(`button[aria-label^="${SERVICES[serviceId].label}"]`);
     const target = button?.parentElement;
     if (!target) return;
     gsap.fromTo(

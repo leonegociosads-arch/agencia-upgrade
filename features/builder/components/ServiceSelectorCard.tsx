@@ -221,7 +221,7 @@ export default function ServiceSelectorCard({ serviceId, label, configured, disa
         // reaproveitar a mesma palavra criaria dois botões "Editar ..." ambíguos na mesma árvore de
         // acessibilidade. O selo visual "Configurado" (abaixo) já comunica o estado para quem vê a
         // tela; a diferença de comportamento (editar vs. começar) não muda o CLIQUE em si.
-        aria-label={label}
+        aria-label={`${label} (${SERVICES[serviceId].name})${configured ? ", configurado" : ""}`}
         aria-describedby={descriptionId}
         tabIndex={offstage ? -1 : undefined}
         aria-hidden={offstage || undefined}

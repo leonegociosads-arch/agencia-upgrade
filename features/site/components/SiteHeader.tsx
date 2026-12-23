@@ -26,7 +26,7 @@ import styles from "./SiteHeader.module.css";
  * a não ser rolar até o footer. `"use client"` só por causa deste estado local de aberto/fechado.
  *
  * Nova Home (26/11/2026, Seção 00 do briefing): Serviços · Projetos · Soluções · Sobre · Contato +
- * "Montar meu Upgrade". Itens em `data/home/homeLinks.ts` (`PRIMARY_NAV`): `/projetos` é página real;
+ * "Monte seu Upgrade". Itens em `data/home/homeLinks.ts` (`PRIMARY_NAV`): `/projetos` é página real;
  * os outros são âncoras de seções que EXISTEM na Home (`/#servicos` etc.), destino provisório até
  * existirem páginas próprias — nunca um item de menu morto. Os links começam com `/` para funcionar
  * também a partir de `/projetos`, `/privacidade` e da página 404.

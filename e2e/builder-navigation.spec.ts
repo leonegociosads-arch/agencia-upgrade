@@ -26,6 +26,7 @@ test("Seção 13 — trocar o tipo de site remove a resposta dependente obsoleta
   await gotoBuilder(page);
   await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Loja Virtual / E-commerce");
+  await answerMultiChoice(page, ["Promoções e destaques"]);
   await answerMultiChoice(page, ["Catálogo e pedidos", "Pagamento online"]);
   await expect(page.getByRole("heading", { name: "Em que situação está esse projeto?" })).toBeVisible();
 
@@ -34,8 +35,11 @@ test("Seção 13 — trocar o tipo de site remove a resposta dependente obsoleta
   await page.getByRole("button", { name: "← Voltar" }).click();
   await expect(page.getByRole("heading", { name: "O que esse projeto precisa ter?" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "O que o visitante precisa encontrar?" })).toBeVisible();
+  await page.getByRole("button", { name: "← Voltar" }).click();
   await expect(page.getByRole("heading", { name: "Do que você precisa?" })).toBeVisible();
   await answerSingleChoice(page, "Site Institucional");
+  await answerMultiChoice(page, ["Apresentação da empresa"]);
 
   // `site_recursos` precisa reaparecer com as opções de institucional (nunca as de e-commerce
   // sobrevivendo escondidas no draft) — se a invalidação não limpasse a resposta antiga, poderia
@@ -49,6 +53,7 @@ test("Seção 14 — Próxima (múltipla escolha, painel especial) fica desabili
   await gotoBuilder(page);
   await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Landing Page");
+  await answerMultiChoice(page, ["Receber contatos de interessados"]);
   await expect(page.getByRole("heading", { name: "O que esse projeto precisa ter?" })).toBeVisible();
   const continueButton = page.getByRole("button", { name: "Próxima", exact: true });
   await expect(continueButton).toBeDisabled();

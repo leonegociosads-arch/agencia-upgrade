@@ -5,7 +5,9 @@ import type { HomeStatus } from "./types";
  * Plataformas próprias (briefing, Seção 06). Cada funcionalidade tem um STATUS conferido na
  * documentação do próprio projeto em 26/11/2026 — nunca apresentar como disponível o que não está:
  *
- * Upgrade Negócios (`upgrade-negocios/PRODUCT.md` e `docs/estado.md`, atualizado em 24/10/2026):
+ * Eleve (antes "Upgrade Negócios"; o id da âncora continua o antigo). Publicado em
+ * `eleve.somosupgrade.com.br` desde 14/12/2026 (`upgrade-negocios/docs/hostinger.md`, conferido no ar em
+ * 23/12/2026). Status dos módulos (`upgrade-negocios/docs/PRODUCT-MASTER-ELEVE.md`, `PRODUCT.md` e `docs/estado.md`, atualizado em 24/10/2026):
  * - em uso: pedidos do site chegando ao painel com aviso, cardápio editado pelo painel, horário e
  *   pausas, relatórios por período — é o painel do restaurante Kai Hikari (`PRODUCT.md`: "Cada
  *   cliente tem o próprio site, em outro projeto (hoje `kaihikari`), ligado a esta plataforma");
@@ -45,11 +47,11 @@ export interface Platform {
 export const PLATFORMS: readonly Platform[] = [
   {
     id: "upgrade-negocios",
-    name: "Upgrade Negócios",
-    status: "development",
+    name: "Eleve",
+    status: "published",
     headline: "Seu negócio, mais organizado. Suas decisões, mais claras.",
     description:
-      "Uma plataforma em desenvolvimento para reunir soluções de vendas, cardápios digitais, agendamentos e gestão em um único ambiente.",
+      "Plataforma da Upgrade para negócios de alimentação e de hora marcada, com pedidos, cardápio e operação no mesmo painel. Antes se chamava Upgrade Negócios.",
     features: [
       { label: "Cardápio digital", status: "in_use" },
       { label: "Gestão de pedidos", status: "in_use" },
@@ -63,9 +65,9 @@ export const PLATFORMS: readonly Platform[] = [
     ],
     details: [
       "O painel do restaurante Kai Hikari já funciona nesta plataforma: os pedidos do site chegam na hora, com aviso, e o próprio restaurante edita o cardápio, os horários e acompanha os relatórios.",
-      "Os módulos novos são liberados por negócio, só depois de testados. A página própria do Upgrade Negócios está em preparação.",
+      "Os módulos novos são liberados por negócio, só depois de testados. Por isso cada um aparece aqui com a situação em que está hoje.",
     ],
-    cta: "Conhecer o Upgrade Negócios",
+    cta: "Conhecer o Eleve",
   },
   {
     id: "prospekta",

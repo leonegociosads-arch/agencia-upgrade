@@ -19,6 +19,7 @@ test("Sites e Desenvolvimento — mini-fluxo completo (com site_recursos, não s
   await gotoBuilder(page);
   await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Landing Page");
+  await answerMultiChoice(page, ["Receber contatos de interessados"]);
   await answerMultiChoice(page, ["Somente apresentação e contato"]);
   await answerSingleChoice(page, "Vou criar do zero");
   await expect(page.getByRole("heading", { name: /Serviço adicionado/ })).toBeVisible();
@@ -28,7 +29,7 @@ test("Tráfego Pago — mini-fluxo completo (4 perguntas fixas)", async ({ page 
   await gotoBuilder(page);
   await completeTrafego(page);
   await expect(page.getByRole("heading", { name: /Serviço adicionado/ })).toBeVisible();
-  await expect(page.getByText("Seu serviço de Tráfego pago foi configurado com sucesso.")).toBeVisible();
+  await expect(page.getByText("Tráfego Pago já está no seu projeto.")).toBeVisible();
 });
 
 test("Design / Social Media — mini-fluxo completo", async ({ page }) => {

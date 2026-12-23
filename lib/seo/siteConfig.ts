@@ -33,8 +33,8 @@ export const SITE_URL = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL, process
  * mesma ideia do subtítulo do Hero (`HeroSection.tsx`) — antes repetia o subtítulo antigo, que
  * falava de "processo claro" sem dizer o que a agência faz. */
 export const SITE_DESCRIPTION =
-  "A Upgrade desenvolve sites, lojas virtuais e sistemas personalizados, e ajuda empresas a crescer com tráfego pago, identidade visual e conteúdo. Conte o que você precisa e monte o seu Upgrade.";
+  "Marketing, tecnologia e soluções inteligentes para sua empresa vender mais: sites, tráfego pago, design, sistemas sob medida e automação.";
 
-export const SITE_TITLE = `${SITE_NAME} — Sites, Sistemas, Tráfego Pago e Design`;
+export const SITE_TITLE = `${SITE_NAME} — Sites, Marketing, Sistemas e Automação`;
 
 export const SITE_LOCALE = "pt_BR";

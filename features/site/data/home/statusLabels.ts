@@ -4,6 +4,7 @@ import type { HomeStatus } from "./types";
 /** Rótulo visível de cada status (curto, discreto — briefing, Seção 12: nada de "EM BREVE" gigante). */
 export const STATUS_LABELS: Readonly<Record<HomeStatus, string>> = {
   live: "Site no ar",
+  published: "Publicado",
   finalizing: PROJECT_FINALIZING_LABEL,
   development: "Em desenvolvimento",
   in_use: "Em uso",
@@ -17,6 +18,7 @@ export const STATUS_LABELS: Readonly<Record<HomeStatus, string>> = {
 /** Tom visual: o que já funciona (verde), o que está a caminho (neutro) e o que é só plano (tracejado). */
 export const STATUS_TONE: Readonly<Record<HomeStatus, "ready" | "progress" | "planned">> = {
   live: "ready",
+  published: "ready",
   in_use: "ready",
   internal: "ready",
   finalizing: "progress",

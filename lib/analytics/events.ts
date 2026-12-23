@@ -75,7 +75,7 @@ export interface AnalyticsEventMap {
   home_final_cta_click: { cta: HomeFinalCta };
 }
 
-export const HOME_HERO_CTAS = ["start_project", "explore_projects"] as const;
+export const HOME_HERO_CTAS = ["start_project", "explore_projects", "explore_solutions"] as const;
 export type HomeHeroCta = (typeof HOME_HERO_CTAS)[number];
 export const HOME_SERVICE_PATHS = ["site", "trafego", "design", "sistemas", "automacao"] as const;
 export type HomeServicePath = (typeof HOME_SERVICE_PATHS)[number];
@@ -83,7 +83,7 @@ export const HOME_PORTFOLIO_TARGETS = ["sm-design", "kai-hikari", "mzr-grafix", 
 export type HomePortfolioTarget = (typeof HOME_PORTFOLIO_TARGETS)[number];
 export const HOME_PLATFORM_IDS = ["upgrade-negocios", "prospekta"] as const;
 export type HomePlatformId = (typeof HOME_PLATFORM_IDS)[number];
-export const HOME_BUILDER_SOURCES = ["header", "process"] as const;
+export const HOME_BUILDER_SOURCES = ["header", "process", "systems", "automation", "invite"] as const;
 export type HomeBuilderSource = (typeof HOME_BUILDER_SOURCES)[number];
 export const HOME_FINAL_CTAS = ["builder", "contact"] as const;
 export type HomeFinalCta = (typeof HOME_FINAL_CTAS)[number];

@@ -58,7 +58,7 @@ export default function HeroSection({ stageLogo }: { stageLogo?: ReactNode }) {
             href={HERO_CONTENT.secondaryCta.href}
             variant="secondary"
             size="lg"
-            onClick={() => trackEvent("home_hero_cta_click", { cta: "explore_projects" })}
+            onClick={() => trackEvent("home_hero_cta_click", { cta: "explore_solutions" })}
           >
             {HERO_CONTENT.secondaryCta.label}
           </LinkButton>

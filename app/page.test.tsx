@@ -13,21 +13,24 @@ afterEach(() => {
 const EXISTING_ROUTES = new Set(["/", "/builder", "/projetos", "/privacidade"]);
 const PROJECT_IDS = new Set(PROJECT_CASES.map((project) => project.slug));
 
-describe("Home (nova Home, 26/11/2026)", () => {
-  it("renderiza as seções 00–10 na ordem do briefing, com um único H1", () => {
+describe("Home 2.0", () => {
+  it("renderiza as seções na ordem, com um único H1", () => {
     const { unmount } = render(<Home />);
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     const h2s = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
     expect(h2s).toEqual([
-      "O que você quer tirar do papel?",
+      "O que está travando a sua empresa?",
+      "Cinco frentes. Um projeto do seu tamanho.",
+      "Um sistema que se adapta à sua empresa. Não o contrário.",
+      "Menos tarefa repetida. Mais tempo para o que importa.",
+      "Soluções para o seu tipo de negócio",
       "Projetos que não ficam só na ideia.",
-      "Seu negócio não é igual aos outros. Seu projeto também não precisa ser.",
-      "Um bom projeto precisa de atenção também depois que entra no ar.",
-      "Desenvolvemos soluções para desafios que vão além de um site.",
+      "Também criamos os nossos próprios produtos.",
       "Da primeira conversa ao seu projeto no ar.",
+      "Monte o Upgrade da sua empresa em poucas perguntas.",
       "Perguntas frequentes",
-      "Toda grande ideia precisa de um primeiro passo.",
+      "Qual é o próximo nível da sua empresa?",
     ]);
     expect(screen.getByRole("banner")).not.toBeNull();
     expect(screen.getByRole("contentinfo")).not.toBeNull();
@@ -53,7 +56,7 @@ describe("Home (nova Home, 26/11/2026)", () => {
       if (url.pathname === "/projetos" && url.hash && !PROJECT_IDS.has(url.hash.slice(1))) problems.push(href);
       if (url.pathname === "/builder") {
         const service = url.searchParams.get("servico");
-        if (service !== null && !["site", "trafego", "design"].includes(service)) problems.push(href);
+        if (service !== null && !["site", "trafego", "design", "sistemas", "automacao"].includes(service)) problems.push(href);
       }
     }
     expect(problems).toEqual([]);

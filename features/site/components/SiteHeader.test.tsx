@@ -6,18 +6,18 @@ import SiteHeader from "./SiteHeader";
 afterEach(cleanup);
 
 describe("SiteHeader (Fase 19)", () => {
-  it("nova Home: Serviços, Projetos, Soluções, Sobre, Contato e o CTA 'Montar meu Upgrade', só com destinos reais", () => {
+  it("Soluções, Sistemas, Automação, Projetos, Como funciona e o CTA 'Monte seu Upgrade', só com destinos reais", () => {
     render(<SiteHeader />);
     const nav = screen.getByRole("navigation", { name: "Navegação principal" });
     const links = within(nav).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Serviços", "/#servicos"],
+      ["Soluções", "/#servicos"],
+      ["Sistemas", "/#sistemas"],
+      ["Automação", "/#automacao"],
       ["Projetos", "/projetos"],
-      ["Soluções", "/#solucoes"],
-      ["Sobre", "/#sobre"],
-      ["Contato", "/#contato"],
+      ["Como funciona", "/#como-funciona"],
     ]);
-    expect(screen.getByRole("link", { name: "Montar meu Upgrade" }).getAttribute("href")).toBe("/builder");
+    expect(screen.getByRole("link", { name: "Monte seu Upgrade" }).getAttribute("href")).toBe("/builder");
   });
 
   it("Esc fecha o menu mobile e devolve o foco ao botão do menu", () => {

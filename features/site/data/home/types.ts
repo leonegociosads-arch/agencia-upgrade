@@ -8,6 +8,8 @@ import type { HomeServicePath } from "@/lib/analytics/events";
 export type HomeStatus =
   /** No ar e funcionando para o cliente. */
   | "live"
+  /** Produto próprio publicado, com módulos em situações diferentes. */
+  | "published"
   /** No ar, com conteúdo do cliente ainda pendente. */
   | "finalizing"
   /** Em construção, ainda não publicado. */

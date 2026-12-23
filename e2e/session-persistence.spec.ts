@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { gotoBuilder, selectService, answerSingleChoice, completeSiteQuickly, continueFromServiceComplete, dismissConsentBanner, myUpgradeText } from "./helpers/builder";
+import { gotoBuilder, selectService, answerSingleChoice, answerMultiChoice, completeSiteQuickly, continueFromServiceComplete, dismissConsentBanner, myUpgradeText } from "./helpers/builder";
 
 const BUILDER_STORAGE_KEY = "upgrade-builder:v1";
 
@@ -33,6 +33,7 @@ test("Seção 19 — teste crítico: confirmed (E-commerce) e draft (Institucion
   await gotoBuilder(page);
   await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Loja Virtual / E-commerce");
+  await answerMultiChoice(page, ["Promoções e destaques"]);
   // Confirma o E-commerce completo primeiro.
   await page.getByRole("button", { name: /^Catálogo e pedidos/ }).click();
   await page.getByRole("button", { name: "Próxima", exact: true }).click();

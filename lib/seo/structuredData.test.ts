@@ -18,11 +18,11 @@ describe("getOrganizationJsonLd (Fase SEO, Seções 22-24 do briefing)", () => {
     expect(jsonLd).not.toHaveProperty("telephone");
   });
 
-  it("lista os 3 serviços reais do Builder, nunca uma descrição nova/inventada", () => {
+  it("lista os 5 serviços reais do Builder, nunca uma descrição nova/inventada", () => {
     const jsonLd = getOrganizationJsonLd();
-    expect(jsonLd.makesOffer).toHaveLength(3);
+    expect(jsonLd.makesOffer).toHaveLength(5);
     const names = jsonLd.makesOffer.map((offer) => offer.itemOffered.name);
-    expect(names).toEqual(["Criar ou melhorar meu site", "Atrair mais clientes", "Fortalecer minha marca"]);
+    expect(names).toEqual(["Sites e Lojas Virtuais", "Tráfego Pago", "Design e Social Media", "Sistemas Sob Medida", "Automação e Inteligência Artificial"]);
   });
 });
 
