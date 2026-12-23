@@ -1,5 +1,7 @@
 # SERVICES MAP — Mapa Oficial de Serviços da Agência Upgrade
 
+> **Atualizado em 23/12/2026:** o site tem cinco serviços e sugestões opcionais. O mapa abaixo é da versão com três serviços. Fonte atual: `docs/UPGRADE-2.0.md`; onde houver conflito, vale ela.
+
 > Fase 2 do roadmap (Mapa de Serviços). Este documento define o catálogo lógico de serviços que
 > alimentará o Upgrade Builder nas próximas fases. Não contém perguntas, preços, páginas, componentes
 > ou lógica de ramificação — isso pertence à Fase 3 (Perguntas e Ramificações) em diante.

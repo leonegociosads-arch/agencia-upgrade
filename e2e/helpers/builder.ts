@@ -20,6 +20,9 @@ export async function dismissConsentBanner(page: Page) {
   }
 }
 
+const visitorIps = new WeakMap<Page, string>();
+const randomByte = () => Math.floor(Math.random() * 254) + 1;
+
 export async function gotoBuilder(page: Page) {
   await page.goto("/builder");
   await dismissConsentBanner(page);
@@ -119,7 +122,8 @@ export async function answerSistemas(page: Page) {
 
 export async function completeAutomacao(page: Page) {
   await selectService(page, "Economizar tempo e automatizar tarefas");
-  await answerMultiChoice(page, ["Responder clientes"]);
+  // "Acompanhar pedidos" + "Planilhas" é o que motiva a sugestão de Sistemas (`automacao_dados_sistemas`).
+  await answerMultiChoice(page, ["Responder clientes", "Acompanhar pedidos"]);
   await answerMultiChoice(page, ["Atendimento"]);
   await answerMultiChoice(page, ["WhatsApp"]);
   await answerMultiChoice(page, ["Planilhas"]);
@@ -181,6 +185,11 @@ export async function fillLeadForm(page: Page, values: LeadFormValues) {
 }
 
 export async function submitLeadForm(page: Page) {
+  // O servidor aceita 5 envios por IP a cada 10 min (`submitLead.ts`) e a suíte envia mais que isso. Cada
+  // página se apresenta como um visitante próprio; a proteção continua ligada e igual à de produção.
+  const visitor = visitorIps.get(page) ?? `10.${randomByte()}.${randomByte()}.${randomByte()}`;
+  visitorIps.set(page, visitor);
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": visitor });
   await page.getByRole("button", { name: "Enviar meu projeto" }).click();
 }
 

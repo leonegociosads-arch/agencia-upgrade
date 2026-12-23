@@ -2686,3 +2686,17 @@ Pedidos do dono depois do deploy da v3. Editado direto (sem agentes, a pedido de
   - config `trace.residualDurationMs` / `residualCurve`.
 - O rastro inteiro é desenhado em cerca de 40 degraus. Com isso, um rastro mais longo não multiplica os `stroke()`.
 - **Limite de simultâneos:** passou a valer só para os feixes A CAMINHO (`sideCount` ignora os que já chegaram). O pool ganhou folga de 1,6× (`poolCapacity`) para os rastros que ainda se apagam. Sem isso, a densidade de feixes cairia.
+
+## Upgrade 2.0 (23/12/2026)
+
+Especificação completa e lista do que foi substituído: `docs/UPGRADE-2.0.md` (seções 12 e 13).
+
+- **Sugestões voltaram, mais simples.** A Fase 5 as retirou para o Builder não parecer um consultor automático. Agora são
+  opcionais, no máximo uma por serviço concluído, explicam o motivo e não voltam depois de recusadas.
+- **Sessão continua na versão 1.** Os campos novos têm valor padrão, então ninguém perde o progresso.
+- **Sem migração.** Projeto e propriedades de eventos já são JSON.
+- **Rosa para Automação**, no lugar do ciano sugerido, que se confundia com o azul e o verde.
+- **Imagens opcionais.** Cartas e opções são desenhadas em código; o manifesto traz os prompts de quem quiser trocar.
+- **Security Control saiu da Home.** O componente está guardado; a oferta principal são os cinco serviços.
+- **Loja de teste do E2E em `globalThis`.** No build de produção cada rota tinha a própria cópia. Só afeta testes.
+- **Um IP por visitante nos E2E.** O limite de 5 envios por IP a cada 10 minutos ficou igual.

@@ -12,6 +12,9 @@
 | `service_completed` | Um serviço NOVO é confirmado (auto-save ao final do mini-fluxo) | `serviceId`, `questionCount` | Taxa de conclusão por serviço | GA4, Interno | `analytics` | Não |
 | `service_edited` | Uma edição de serviço já confirmado é salva | `serviceId` | Distinguir edição de conclusão nova | GA4, Interno | `analytics` | Não |
 | `service_removed` | Um serviço confirmado é removido | `serviceId` | Entender remoções/indecisão | GA4, Interno | `analytics` | Não |
+| `question_viewed` (2.0) | Uma pergunta aparece na tela | `serviceId`, `questionId` | Abandono por pergunta | GA4, Interno | `analytics` | Não |
+| `recommendation_accepted` (2.0) | Clique em "Quero ver" numa sugestão | `ruleId` | Saber quais sugestões ajudam | GA4, Interno | `analytics` | Não |
+| `recommendation_dismissed` (2.0) | Clique em "Não, obrigado" | `ruleId` | Saber quais sugestões incomodam | GA4, Interno | `analytics` | Não |
 | `upgrade_reviewed` | Chegada ao Resumo do Projeto (uma vez por sessão) | `serviceCount`, `serviceIds` | Marco do funil (chegada à revisão) | GA4, Interno | `analytics` | Não |
 | `contact_started` | Entrada na etapa de contato (uma vez por sessão) | — | Marco do funil (início do contato) | GA4, Interno | `analytics` | Não |
 | `lead_submit_attempted` | Clique em "Enviar meu projeto" (toda tentativa, inclusive retry) | — | Medir tentativas x sucessos | GA4, Interno | `analytics` | Não |
@@ -20,6 +23,10 @@
 | `whatsapp_clicked` | Preparado — sem ponto de disparo real ainda (ver `docs/ANALYTICS.md`, Seção 4) | — | Reservado para um futuro CTA público de WhatsApp | GA4, Interno | `analytics` | Não |
 
 ## Eventos da nova Home (26/11/2026)
+
+> **Upgrade 2.0 (23/12/2026):** `home_hero_cta_click` ganhou `explore_solutions`; `home_service_select` ganhou
+> `automacao` e agora vem de `ProblemsSection`/`SolutionsSection`; `home_builder_start` ganhou `systems`, `automation` e
+> `invite`. `home_security_view` continua no contrato, sem disparo (a seção saiu da página). `serviceId` aceita os cinco serviços.
 
 Categoria `engagement`. Regra: **um clique = um evento** (nunca dois nomes para o mesmo clique).
 Propriedades só com ids fixos (validados por `z.enum` estrito no servidor); nada de dado pessoal.

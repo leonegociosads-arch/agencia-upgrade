@@ -163,3 +163,10 @@ menu escondido — os mesmos controles (filtros, ações) continuam visíveis e 
   para o volume de dados esperado agora; se a base crescer muito, um índice GIN dedicado pode ser
   necessário (não criado nesta fase, sem necessidade concreta ainda).
 - Sem sincronização em tempo real — a lista só atualiza ao recarregar a página.
+
+## Upgrade 2.0 (23/12/2026)
+
+- Filtro, lista e detalhe reconhecem os cinco serviços.
+- O detalhe mostra "Sugestões aceitas no Builder", com o motivo lido pela pessoa, e a "Versão do Builder". Lead sem versão
+  foi enviado antes da 2.0.
+- Serviço ou sugestão que a versão atual não conhece aparece pelo id, sem derrubar a página.

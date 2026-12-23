@@ -127,9 +127,20 @@ const seedLeads: AdminLeadRowInternal[] = [
   },
 ];
 
-const leads: AdminLeadRowInternal[] = [...seedLeads];
-const notesByLead = new Map<string, LeadNote[]>();
-const historyByLead = new Map<string, LeadStatusHistoryEntry[]>();
+interface E2EStoreData {
+  leads: AdminLeadRowInternal[];
+  notesByLead: Map<string, LeadNote[]>;
+  historyByLead: Map<string, LeadStatusHistoryEntry[]>;
+}
+
+/* No build de produção cada rota carrega a própria cópia deste módulo: sem um lugar comum, o lead enviado
+ * em `/builder` não aparecia em `/admin`. `globalThis` é um só por processo. */
+const globalStore = globalThis as typeof globalThis & { __upgradeE2EStore?: E2EStoreData };
+const { leads, notesByLead, historyByLead } = (globalStore.__upgradeE2EStore ??= {
+  leads: [...seedLeads],
+  notesByLead: new Map(),
+  historyByLead: new Map(),
+});
 let noteSeq = 0;
 let historySeq = 0;
 

@@ -62,10 +62,14 @@ export default function ProjectReviewService({ summary, onEdit, onRemove }: Proj
           <p className={styles.answers}>
             {summary.items.map((entry, index) => (
               <Fragment key={entry.question}>
+                {/* O espaço depois do ponto é onde a linha pode quebrar: sem ele, a lista inteira vira uma
+                    palavra só e passa por baixo do "Editar". */}
                 {index > 0 && (
-                  <span className={styles.separator} aria-hidden="true">
-                    •
-                  </span>
+                  <>
+                    <span className={styles.separator} aria-hidden="true">
+                      •
+                    </span>{" "}
+                  </>
                 )}
                 {/* Respostas que sozinhas confundem ganham um rótulo curto (ex.: "Investimento mensal
                     em anúncios: R$ 1.000 a R$ 3.000" — nunca lido como preço da Upgrade). */}

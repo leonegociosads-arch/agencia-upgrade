@@ -60,6 +60,8 @@ podem acontecer várias vezes) e os eventos de falha (`lead_submit_failed`)/tent
 **Dois eventos do conjunto sugerido pelo briefing não foram implementados nesta fase** — decisão
 registrada em `docs/DECISIONS.md`, Fase 17:
 
+- **Atualização 2.0 (23/12/2026):** entrou `question_viewed` (só ids, nunca a resposta), que resolve o
+  abandono por pergunta sem precisar do evento abaixo. Ver Seção 15.
 - `question_answered` — avaliado e descartado para V1 (volume alto, sem uma pergunta de negócio
   concreta que precise dessa granularidade; `service_selected`/`service_completed` já respondem
   "onde as pessoas abandonam" no nível de serviço/etapa).
@@ -202,6 +204,33 @@ sessão como abandonada depois de X minutos de inatividade" — a Fase 14 já ha
 conceitualmente essa estrutura (`lib/persistence/buildAbandonmentSnapshot.ts`), que continua sem
 nenhum consumidor real; o funil por contagem de eventos já responde à pergunta de negócio sem
 precisar de um processo em segundo plano.
+
+### Abandono por serviço e por pergunta (Upgrade 2.0)
+
+- **Por serviço:** sessões com `service_selected` do serviço e sem `service_completed` dele.
+- **Por pergunta:** entre essas sessões, a última `question_viewed`. É onde a pessoa parou.
+
+Consulta de leitura, para rodar à mão no Supabase (não é migração e não foi aplicada nem testada no banco real):
+
+```sql
+with vistas as (
+  select distinct on (session_id, properties->>'serviceId')
+    session_id, properties->>'serviceId' as servico, properties->>'questionId' as pergunta
+  from analytics_events
+  where event_name = 'question_viewed' and created_at >= now() - interval '30 days'
+  order by session_id, properties->>'serviceId', created_at desc
+)
+select v.servico, v.pergunta, count(*) as pararam_aqui
+from vistas v
+where not exists (
+  select 1 from analytics_events e
+  where e.session_id = v.session_id and e.event_name = 'service_completed' and e.properties->>'serviceId' = v.servico
+)
+group by 1, 2 order by 3 desc;
+```
+
+Só entram pessoas que aceitaram os cookies de análise. A comparação com períodos anteriores continua válida para os
+eventos antigos; os serviços novos e `question_viewed` só existem a partir da publicação da 2.0.
 
 ## 16. Métricas administrativas
 

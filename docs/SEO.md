@@ -30,7 +30,7 @@ arquivo) e `app/layout.tsx` (`title.default`/`title.template`, `description`, `m
 
 | Rota | `title` | `robots` | `canonical` |
 | --- | --- | --- | --- |
-| `/` | `Agência Upgrade — Sites, Tráfego Pago e Design` (padrão do layout) | `index, follow` | `/` |
+| `/` | `Agência Upgrade — Sites, Marketing, Sistemas e Automação` (padrão do layout, desde a 2.0) | `index, follow` | `/` |
 | `/projetos` | `Projetos \| Agência Upgrade` | `index, follow` | `/projetos` |
 | `/privacidade` | `Política de Privacidade \| Agência Upgrade` | `index, follow` | `/privacidade` |
 | `/builder` | `Monte seu Upgrade \| Agência Upgrade` | **`noindex, follow`** | — |
@@ -201,3 +201,11 @@ externa futura, não inventar integração"). A Upgrade não tem endereço/telef
 projeto hoje; se algum dia tiver atendimento presencial ou uma região de atuação clara, um perfil
 no Google Business + `LocalBusiness`/`ProfessionalService` (com dados reais) passa a fazer
 sentido — não antes disso.
+
+## Upgrade 2.0 (23/12/2026)
+
+- Título e descrição da Home cobrem os cinco serviços (`lib/seo/siteConfig.ts`); a imagem de compartilhamento usa a
+  mesma descrição.
+- Dados estruturados listam os cinco serviços pelo nome (`lib/seo/structuredData.ts`).
+- Um `h1` na Home e um `h2` por seção. Sitemap, canonicals e robots não mudaram: nenhuma rota nova.
+- Links internos: problemas e serviços levam ao Builder já na área certa (`/builder?servico=<id>`).

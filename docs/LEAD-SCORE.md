@@ -4,6 +4,25 @@
 > cliente, nunca altera o Builder. Implementação em `features/lead/logic/{leadScoreConfig,
 > calculateLeadScore, getLeadScoreTier}.ts`.
 
+## 0. Versão 2 (Upgrade 2.0, 23/12/2026)
+
+`LEAD_SCORE_VERSION = 2`. Vale para leads novos; os antigos não são recalculados. O resto do documento continua
+válido, com estas mudanças:
+
+| Grupo | Regra nova ou alterada | Pontos |
+|---|---|---|
+| Quantidade | 4 ou 5 serviços | 28 |
+| Site | Catálogo ou cardápio · Melhorar o site atual | 10 · 9 |
+| Sistemas | Ter um projeto de sistema | 26 |
+| Sistemas | 3 ou mais áreas, ou centralizar várias áreas | +6 |
+| Sistemas | Clientes ou várias unidades também usam | +6 |
+| Sistemas | Já usa sistema(s) e tem uma limitação | +5 |
+| Automação | Ter um projeto de automação | 16 |
+| Automação | Já usa sistema de gestão, loja virtual ou CRM | +5 |
+
+"Plataforma / Sistema" (26) só pontua em registros antigos. Sugestões aceitas **não** pontuam: são informação para a
+conversa, e o serviço aceito já conta na quantidade.
+
 ---
 
 ## 1. Objetivo

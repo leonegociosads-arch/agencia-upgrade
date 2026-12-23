@@ -277,3 +277,23 @@ tela) ou simplesmente não mostra o recurso.
 - **Logo vetorial:** a Hero usa a reconstrução vetorial fiel (`docs/brand/LOGO-VECTOR.md`). Se a agência tiver
   o arquivo vetorial original (AI/SVG/PDF), ele substitui a reconstrução e as cores calibradas do 3D devem
   ser conferidas de novo (ΔE2000, `docs/DECISIONS.md`, "Hero Upgrade Core").
+
+---
+
+## 11. Upgrade 2.0 (23/12/2026) — pendências
+
+### Decisões suas
+- **"Apresentações comerciais"** aparece no briefing, mas não tem caminho no Builder. Vira opção de Design ou fica fora?
+- **Security Control:** saiu da Home. Volta, vira página própria ou é retirado de vez?
+- **Eleve:** confirmar o nome público e se o site pode levar a `eleve.somosupgrade.com.br`.
+- **Assistente inteligente:** aparece como possibilidade sujeita a avaliação. Confirmar se quer oferecer.
+- **FAQ:** preço, prazo, contratação e manutenção continuam sem resposta publicada (seção 4).
+
+### Material
+- Canal de contato (seção 9). Sem ele o site leva só ao Builder.
+- Capturas reais: MZR Grafix, Eleve e Prospekta (CAP-01 a CAP-03 em `docs/ASSETS-MANIFEST.md`).
+- 112 imagens opcionais com prompt pronto, também no manifesto.
+
+### Verificar
+- Teste em celular físico (Android e iPhone).
+- Kai Hikari: marcadores pendentes e botão ao vivo (seção 2).

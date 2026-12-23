@@ -1,5 +1,7 @@
 # USER FLOW DIAGRAM — Diagramas do Fluxo do Site da Agência Upgrade
 
+> **Atualizado em 23/12/2026:** o site tem cinco serviços e sugestões opcionais. Os diagramas abaixo mostram a versão anterior. Fonte atual: `docs/UPGRADE-2.0.md`; onde houver conflito, vale ela.
+
 > Fase 4 do roadmap (revisão), corrigida na Fase 5. Diagramas complementares a `docs/USER-FLOW.md`,
 > alinhados às 3 categorias e às perguntas realmente implementadas em `lib/builder/config/`. Cada
 > diagrama cobre um recorte específico — nenhum tenta mostrar o sistema inteiro de uma vez.

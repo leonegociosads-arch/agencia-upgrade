@@ -1,5 +1,7 @@
 # WIREFRAME SCREENS — Inventário de Telas e Estados
 
+> **Atualizado em 23/12/2026:** o site tem cinco serviços e sugestões opcionais. As telas da Home e do Builder mudaram. Fonte atual: `docs/UPGRADE-2.0.md`; onde houver conflito, vale ela.
+
 > Fase 7 do roadmap. Lista todas as telas/estados do wireframe funcional com ID único, para referência
 > cruzada com `docs/WIREFRAME.md` (detalhamento) e `docs/WIREFRAME-FLOW.md` (sequência). Nenhuma tela
 > aqui tem identidade visual — apenas objetivo, elementos, CTAs e transições.

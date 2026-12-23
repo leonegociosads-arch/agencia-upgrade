@@ -1,5 +1,7 @@
 # BUILDER QUESTIONS — Especificação Estruturada das Perguntas
 
+> **Atualizado em 23/12/2026:** o site tem cinco serviços e sugestões opcionais. As perguntas abaixo são históricas. Fonte atual: `docs/UPGRADE-2.0.md`; onde houver conflito, vale ela.
+
 > Fase 3 do roadmap. Lista estruturada de cada pergunta do Upgrade Builder, complementar ao fluxo
 > narrativo descrito em `docs/BUILDER-FLOWS.md`. Estrutura conceitual apenas — sem implementação,
 > sem nomes de tabela/coluna de banco de dados.

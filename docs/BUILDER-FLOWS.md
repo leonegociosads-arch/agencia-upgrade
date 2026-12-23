@@ -1,5 +1,7 @@
 # BUILDER FLOWS — Perguntas e Ramificações do Upgrade Builder
 
+> **Atualizado em 23/12/2026:** o site tem cinco serviços e sugestões opcionais. Os fluxos abaixo são históricos. Fonte atual: `docs/UPGRADE-2.0.md`; onde houver conflito, vale ela.
+
 > Fase 3 do roadmap. Este documento define a lógica completa de perguntas, ramificações, recomendações
 > e comportamento de navegação do Upgrade Builder, com base no catálogo aprovado em
 > `docs/SERVICES-MAP.md` e nos princípios de `docs/PROJECT-OVERVIEW.md`. Nenhum componente, página,

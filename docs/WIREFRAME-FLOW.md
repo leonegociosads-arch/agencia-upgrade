@@ -1,5 +1,7 @@
 # WIREFRAME FLOW — Sequência de Telas do Wireframe Funcional
 
+> **Atualizado em 23/12/2026:** o site tem cinco serviços e sugestões opcionais. O fluxo de telas do Builder mudou. Fonte atual: `docs/UPGRADE-2.0.md`; onde houver conflito, vale ela.
+
 > Fase 7 do roadmap. Mostra a sequência de telas (IDs de `docs/WIREFRAME-SCREENS.md`) para o fluxo
 > principal e suas variações. Não redefine navegação/regras — apenas projeta o que já está decidido em
 > `docs/USER-FLOW.md` e `docs/USER-FLOW-DIAGRAM.md` sobre as telas concretas deste wireframe.

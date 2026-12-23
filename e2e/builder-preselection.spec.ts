@@ -15,7 +15,7 @@ test("sessão nova: ?servico=trafego abre direto a 1ª pergunta de Tráfego e li
 });
 
 test("valor desconhecido é ignorado: o Builder abre na escolha de serviços", async ({ page }) => {
-  await page.goto("/builder?servico=sistemas");
+  await page.goto("/builder?servico=nao-existe");
   await dismissConsentBanner(page);
   await expect(page.getByRole("heading", { name: "Upgrade." })).toBeVisible();
   await expect(page).toHaveURL(/\/builder$/);
