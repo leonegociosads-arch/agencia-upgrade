@@ -163,3 +163,8 @@
   font-size: 0.6875rem;
   color: var(--ds-color-text-secondary);
 }
+
+.notificationText {
+  margin: 0 0 var(--ds-space-3);
+  font-size: var(--ds-font-size-body-sm);
+}

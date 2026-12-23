@@ -15,6 +15,8 @@ import type {
   UpdateLeadStatusRowResult,
 } from "@/lib/repositories/leads";
 import type { LeadNote } from "@/lib/repositories/leadNotes";
+import type { ClaimResult, LeadNotification } from "@/lib/repositories/leadNotifications";
+import type { OutgoingEmail, SendEmailResult } from "@/lib/email/resend";
 import type { LeadStatusHistoryEntry } from "@/lib/repositories/leadStatusHistory";
 
 /**
@@ -57,6 +59,9 @@ export const E2E_SESSION_COOKIE = "e2e-admin-session";
 /** Valor mágico de `company` que força `createLead` a simular uma falha de persistência —
  * usado pelo spec de "falha do banco + retry preserva dados" (briefing, Seções 37/38). */
 export const E2E_FORCE_LEAD_FAILURE_COMPANY = "__E2E_FORCE_FAILURE__";
+
+/** Empresa que faz o PRIMEIRO aviso por e-mail falhar (a nova tentativa funciona). */
+export const E2E_FORCE_EMAIL_FAILURE_COMPANY = "__E2E_EMAIL_FAILURE__";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -131,15 +136,19 @@ interface E2EStoreData {
   leads: AdminLeadRowInternal[];
   notesByLead: Map<string, LeadNote[]>;
   historyByLead: Map<string, LeadStatusHistoryEntry[]>;
+  notifications: Map<string, LeadNotification>;
+  failedEmailKeys: Set<string>;
 }
 
 /* No build de produção cada rota carrega a própria cópia deste módulo: sem um lugar comum, o lead enviado
  * em `/builder` não aparecia em `/admin`. `globalThis` é um só por processo. */
 const globalStore = globalThis as typeof globalThis & { __upgradeE2EStore?: E2EStoreData };
-const { leads, notesByLead, historyByLead } = (globalStore.__upgradeE2EStore ??= {
+const { leads, notesByLead, historyByLead, notifications, failedEmailKeys } = (globalStore.__upgradeE2EStore ??= {
   leads: [...seedLeads],
   notesByLead: new Map(),
   historyByLead: new Map(),
+  notifications: new Map(),
+  failedEmailKeys: new Set(),
 });
 let noteSeq = 0;
 let historySeq = 0;
@@ -184,10 +193,11 @@ export function e2eCreateLead(payload: LeadPayload, leadScore: LeadScoreResult):
   }
 
   const existing = leads.find((row) => row.idempotencyKey === payload.meta.idempotencyKey);
-  if (existing) return { ok: true }; // mesma semântica do `23505` real (Fase 13): duplicado = sucesso.
+  if (existing) return { ok: true, leadId: existing.id }; // mesma semântica do `23505` real (Fase 13): duplicado = sucesso.
 
+  const id = crypto.randomUUID();
   leads.push({
-    id: `e2e-${leads.length + 1}-${Date.now()}`,
+    id,
     name: payload.contact.name,
     company: payload.contact.company,
     whatsapp: payload.contact.whatsapp,
@@ -202,7 +212,7 @@ export function e2eCreateLead(payload: LeadPayload, leadScore: LeadScoreResult):
     idempotencyKey: payload.meta.idempotencyKey,
     createdAt: nowIso(),
   });
-  return { ok: true };
+  return { ok: true, leadId: id };
 }
 
 export function e2eListLeads(params: ListLeadsParams = {}): ListLeadsResult {
@@ -280,6 +290,37 @@ export function e2eAddLeadNote(leadId: string, content: string, createdBy: strin
 
 export function e2eListLeadNotes(leadId: string): LeadNote[] {
   return notesByLead.get(leadId) ?? [];
+}
+
+export function e2eClaimLeadNotification(leadId: string): ClaimResult {
+  const current = notifications.get(leadId);
+  if (current && current.status !== "failed") return current.status === "sent" ? "already_sent" : "in_progress";
+  notifications.set(leadId, { status: "sending", attempts: (current?.attempts ?? 0) + 1, claimedAt: nowIso(), sentAt: null, lastError: null });
+  return "claimed";
+}
+
+export function e2eFinishLeadNotification(leadId: string, outcome: SendEmailResult): void {
+  const current = notifications.get(leadId);
+  if (!current) return;
+  notifications.set(leadId, {
+    ...current,
+    status: outcome.ok ? "sent" : "failed",
+    sentAt: outcome.ok ? nowIso() : null,
+    lastError: outcome.ok ? null : outcome.error,
+  });
+}
+
+export function e2eGetLeadNotification(leadId: string): LeadNotification | null {
+  return notifications.get(leadId) ?? null;
+}
+
+/** Substituto do Resend: nada sai do computador. */
+export function e2eSendEmail(email: OutgoingEmail): SendEmailResult {
+  if (email.text.includes(E2E_FORCE_EMAIL_FAILURE_COMPANY) && !failedEmailKeys.has(email.idempotencyKey)) {
+    failedEmailKeys.add(email.idempotencyKey);
+    return { ok: false, error: "network_error" };
+  }
+  return { ok: true, messageId: "e2e" };
 }
 
 export function e2eSignIn(email: string, password: string): boolean {

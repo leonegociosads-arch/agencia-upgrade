@@ -3,6 +3,9 @@ import { buildWhatsAppLink } from "../logic/buildWhatsAppLink";
 import { buildMailtoLink } from "../logic/buildMailtoLink";
 import { LEAD_SCORE_TIER_LABELS } from "../logic/leadScoreDisplay";
 import { formatDateTime } from "../logic/formatDate";
+import { describeNotificationError } from "../logic/describeNotificationError";
+import { canRetryNotification, type GetLeadNotificationResult } from "@/lib/repositories/leadNotifications";
+import ResendNotificationButton from "./ResendNotificationButton";
 import StatusSelect from "./StatusSelect";
 import NoteForm from "./NoteForm";
 import NotesList from "./NotesList";
@@ -16,6 +19,7 @@ interface LeadDetailProps {
   lead: AdminLeadDetail;
   notes: LeadNote[];
   history: LeadStatusHistoryEntry[];
+  notification: GetLeadNotificationResult;
 }
 
 /**
@@ -23,7 +27,7 @@ interface LeadDetailProps {
  * humanas, nunca JSON bruto como experiência principal) — o JSON completo só existe atrás de um
  * `<details>` recolhido por padrão ("Ver dados brutos", opção técnica secundária).
  */
-export default function LeadDetail({ lead, notes, history }: LeadDetailProps) {
+export default function LeadDetail({ lead, notes, history, notification }: LeadDetailProps) {
   const summaries = buildAdminProjectSummary(lead.project);
   const recommendations = buildAcceptedRecommendations(lead.project);
   const firstName = lead.name.trim().split(/\s+/)[0] ?? "";
@@ -134,6 +138,11 @@ export default function LeadDetail({ lead, notes, history }: LeadDetailProps) {
       </section>
 
       <section className={styles.section}>
+        <h2>Aviso por e-mail</h2>
+        <NotificationStatus leadId={lead.id} result={notification} />
+      </section>
+
+      <section className={styles.section}>
         <h2>Notas internas</h2>
         <NoteForm leadId={lead.id} />
         <div className={styles.subBlock}>
@@ -163,5 +172,22 @@ export default function LeadDetail({ lead, notes, history }: LeadDetailProps) {
         </details>
       </section>
     </div>
+  );
+}
+
+function NotificationStatus({ leadId, result }: { leadId: string; result: GetLeadNotificationResult }) {
+  if (!result.available) return <p className={styles.notificationText}>O registro de avisos não está disponível no momento.</p>;
+
+  const { notification } = result;
+  let text = "Nenhum aviso foi enviado para este projeto.";
+  if (notification?.status === "sent") text = `Enviado em ${formatDateTime(notification.sentAt ?? notification.claimedAt)}.`;
+  else if (notification?.status === "failed") text = `Não enviado. ${describeNotificationError(notification.lastError)}`;
+  else if (notification) text = canRetryNotification(notification) ? "O envio foi interrompido." : "Envio em andamento.";
+
+  return (
+    <>
+      <p className={styles.notificationText}>{text}</p>
+      {canRetryNotification(notification) && <ResendNotificationButton leadId={leadId} />}
+    </>
   );
 }

@@ -303,3 +303,9 @@ tela) ou simplesmente não mostra o recurso.
 - **`semver` dentro de `sharp`:** aviso moderado do `npm audit`, com correção disponível.
 - Teste em celular físico (Android e iPhone).
 - Kai Hikari: marcadores pendentes e botão ao vivo (seção 2).
+
+---
+
+## 12. Aviso por e-mail (Resend)
+- Verificar o domínio, rodar a migração e cadastrar as três variáveis (`docs/EMAIL-NOTIFICATIONS.md`).
+- **Privacidade (`/privacidade`):** avaliar citar o Resend entre os fornecedores. Texto legal não alterado sem o seu ok.

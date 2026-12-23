@@ -1,7 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const insertMock = vi.fn();
-const fromMock = vi.fn(() => ({ insert: insertMock }));
+const existingMock = vi.fn();
+const fromMock = vi.fn(() => ({
+  insert: (row: unknown) => ({ select: () => ({ single: () => insertMock(row) }) }),
+  select: () => ({ eq: () => ({ maybeSingle: () => existingMock() }) }),
+}));
 const getSupabaseServerClientMock = vi.fn(() => ({ from: fromMock }));
 
 vi.mock("../supabase/server", () => ({
@@ -43,9 +47,9 @@ describe("createLead (repositório lib/repositories/leads.ts)", () => {
   });
 
   it("TESTE 1 — grava o lead com as colunas mapeadas corretamente e retorna ok", async () => {
-    insertMock.mockResolvedValue({ error: null });
+    insertMock.mockResolvedValue({ data: { id: "lead-1" }, error: null });
     const result = await createLead(payload, leadScore);
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true, leadId: "lead-1" });
     expect(fromMock).toHaveBeenCalledWith("upgrade_leads");
     expect(insertMock).toHaveBeenCalledWith({
       name: "João Silva",
@@ -63,7 +67,7 @@ describe("createLead (repositório lib/repositories/leads.ts)", () => {
   });
 
   it("TESTE 2 — websiteOrInstagram ausente é gravado como null, não como undefined", async () => {
-    insertMock.mockResolvedValue({ error: null });
+    insertMock.mockResolvedValue({ data: { id: "lead-1" }, error: null });
     const { websiteOrInstagram: _unused, ...contactWithoutSite } = payload.contact;
     void _unused;
     await createLead({ ...payload, contact: contactWithoutSite }, leadScore);
@@ -72,8 +76,9 @@ describe("createLead (repositório lib/repositories/leads.ts)", () => {
 
   it("TESTE 3 — violação de unicidade (idempotency_key repetida) é tratada como sucesso", async () => {
     insertMock.mockResolvedValue({ error: { code: "23505", message: "duplicate key value" } });
+    existingMock.mockResolvedValue({ data: { id: "lead-existente" } });
     const result = await createLead(payload, leadScore);
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true, leadId: "lead-existente" });
   });
 
   it("TESTE 4 — outro erro do Postgres retorna falha com a mensagem genérica esperada", async () => {
@@ -91,7 +96,7 @@ describe("createLead (repositório lib/repositories/leads.ts)", () => {
   });
 
   it("TESTE 22/23/24 — score, tier e breakdown persistidos correspondem exatamente ao resultado calculado", async () => {
-    insertMock.mockResolvedValue({ error: null });
+    insertMock.mockResolvedValue({ data: { id: "lead-1" }, error: null });
     const highScore: LeadScoreResult = {
       score: 91,
       tier: "PRIORITY",

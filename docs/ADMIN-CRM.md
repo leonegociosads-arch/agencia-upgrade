@@ -170,3 +170,7 @@ menu escondido — os mesmos controles (filtros, ações) continuam visíveis e 
 - O detalhe mostra "Sugestões aceitas no Builder", com o motivo lido pela pessoa, e a "Versão do Builder". Lead sem versão
   foi enviado antes da 2.0.
 - Serviço ou sugestão que a versão atual não conhece aparece pelo id, sem derrubar a página.
+
+## Aviso por e-mail
+O detalhe do lead mostra a situação do aviso interno e, se ele não saiu, o botão "Enviar aviso agora". Ver
+`docs/EMAIL-NOTIFICATIONS.md`.

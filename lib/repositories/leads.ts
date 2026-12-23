@@ -9,7 +9,8 @@ import type { LeadStatus } from "@/features/admin/logic/leadStatus";
 import { isE2ETestMode } from "@/lib/testing/isE2ETestMode";
 import * as e2eStore from "@/lib/testing/e2eStore";
 
-export type CreateLeadResult = { ok: true } | { ok: false; message: string };
+/** `leadId` é `null` só se o lead já existia e não deu para reler o id: ele está salvo de qualquer forma. */
+export type CreateLeadResult = { ok: true; leadId: string | null } | { ok: false; message: string };
 
 const GENERIC_FAILURE_MESSAGE = "Não conseguimos enviar agora. Seus dados continuam preenchidos.";
 
@@ -40,7 +41,7 @@ export async function createLead(payload: LeadPayload, leadScore: LeadScoreResul
     return { ok: false, message: GENERIC_FAILURE_MESSAGE };
   }
 
-  const { error } = await client.from("upgrade_leads").insert({
+  const { data, error } = await client.from("upgrade_leads").insert({
     name: payload.contact.name,
     company: payload.contact.company,
     whatsapp: payload.contact.whatsapp,
@@ -52,11 +53,16 @@ export async function createLead(payload: LeadPayload, leadScore: LeadScoreResul
     lead_score_tier: leadScore.tier,
     lead_score_version: leadScore.version,
     lead_score_breakdown: leadScore.reasons,
-  });
+  }).select("id").single();
 
   if (error) {
     if (error.code === "23505") {
-      return { ok: true };
+      const { data: existing } = await client
+        .from("upgrade_leads")
+        .select("id")
+        .eq("idempotency_key", payload.meta.idempotencyKey)
+        .maybeSingle();
+      return { ok: true, leadId: (existing?.id as string | undefined) ?? null };
     }
     // Fase LGPD (briefing Seção 43: "evitar registrar PII desnecessariamente em logs") — nunca o
     // objeto `error` inteiro: `details`/`hint` do Postgres ocasionalmente ecoam um fragmento do
@@ -66,7 +72,7 @@ export async function createLead(payload: LeadPayload, leadScore: LeadScoreResul
     return { ok: false, message: GENERIC_FAILURE_MESSAGE };
   }
 
-  return { ok: true };
+  return { ok: true, leadId: data.id as string };
 }
 
 // ============================================================================

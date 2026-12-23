@@ -1,8 +1,10 @@
 "use server";
 
+import { after } from "next/server";
 import { leadPayloadSchema } from "../logic/leadPayloadSchema";
 import { calculateLeadScore } from "../logic/calculateLeadScore";
 import { createLead } from "@/lib/repositories/leads";
+import { sendLeadNotification } from "@/features/notifications/server/sendLeadNotification";
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { getClientIp } from "@/lib/security/getClientIp";
 import type { LeadPayload } from "../types";
@@ -43,6 +45,9 @@ const LEAD_RATE_LIMIT = { limit: 5, windowMs: 10 * 60 * 1000 };
  * Preenchido = bot — rejeitado com a MESMA mensagem genérica de qualquer outra falha (nunca revela
  * ao remetente que foi detectado como automação), sem gravar nada e sem consultar o rate limit
  * (não é um usuário real gastando sua cota).
+ *
+ * Aviso por e-mail (`docs/EMAIL-NOTIFICATIONS.md`): só depois do lead salvo e com a resposta já entregue
+ * (`after`), então nunca atrasa nem derruba o envio. O id do lead não volta para o navegador.
  */
 export async function submitLead(payload: LeadPayload, honeypot?: string): Promise<SubmitLeadResult> {
   if (honeypot) {
@@ -63,6 +68,10 @@ export async function submitLead(payload: LeadPayload, honeypot?: string): Promi
 
   const leadScore = calculateLeadScore(parsed.data.project);
   const result = await createLead(parsed.data, leadScore);
-  if (result.ok) return result;
+  if (result.ok) {
+    const { leadId } = result;
+    if (leadId) after(() => sendLeadNotification(leadId, "automatic"));
+    return { ok: true };
+  }
   return { ...result, errorCategory: "persistence" };
 }

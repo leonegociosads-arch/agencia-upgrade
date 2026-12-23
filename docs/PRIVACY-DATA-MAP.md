@@ -93,3 +93,8 @@ Nenhum dado pessoal novo. Entraram:
 | Sugestões aceitas (`acceptedRecommendations`, só ids) | Contexto para a conversa comercial | `upgrade_leads.project` | Iguais ao registro do lead |
 | Sugestões aceitas e recusadas na sessão (só ids) | Não repetir o que foi recusado | `localStorage` (`upgrade-builder:v1`) | 7 dias, como o resto da sessão |
 | Eventos `question_viewed`, `recommendation_accepted` e `recommendation_dismissed` (só ids, nunca a resposta) | Saber onde as pessoas param | `analytics_events` e GA4 | Consentimento `analytics`; iguais aos demais eventos |
+
+## Aviso interno por e-mail (Resend)
+Quando ativado, contato, respostas e Lead Score de cada lead são enviados por e-mail à equipe da Upgrade. Passam a tratar esses
+dados o **Resend** (envio) e o provedor da caixa que recebe. `upgrade_lead_notifications` guarda só situação, tentativas, código
+de erro e id da mensagem, e é apagada junto com o lead. Ao apagar um lead a pedido do titular, apague também o e-mail recebido.
