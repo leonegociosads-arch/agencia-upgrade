@@ -256,7 +256,7 @@ tela) ou simplesmente não mostra o recurso.
 - Kai Hikari: continua "Projeto em finalização" (9 marcadores `[INSERIR…]` ainda no ar em 26/11/2026).
 
 ### Decisões suas
-- **Caminho "Sistemas Personalizados" no Builder** — proposta pronta em `docs/DECISIONS.md` ("Nova Home"),
+- **[RESOLVIDO na 2.0] Caminho "Sistemas Personalizados" no Builder** — hoje é o serviço Sistemas Sob Medida. Antes: proposta pronta em `docs/DECISIONS.md` ("Nova Home"),
   não implementada: precisa da arte da 4ª carta do seletor e do seu ok para o seletor com 4 opções.
 - **Status das plataformas:** conferidos na documentação de cada projeto (Upgrade Negócios em 24/10/2026).
   Se algo mudou (ex.: estoque ligado num cliente, agendamento com cliente real), atualize
@@ -287,7 +287,10 @@ tela) ou simplesmente não mostra o recurso.
 - **Security Control:** saiu da Home. Volta, vira página própria ou é retirado de vez?
 - **Eleve:** confirmar o nome público e se o site pode levar a `eleve.somosupgrade.com.br`.
 - **Assistente inteligente:** aparece como possibilidade sujeita a avaliação. Confirmar se quer oferecer.
-- **FAQ:** preço, prazo, contratação e manutenção continuam sem resposta publicada (seção 4).
+- **FAQ:** a Home diz que valor e prazo fazem parte da proposta. Faixa de preço, prazo médio, contratação e manutenção
+  só entram com informação sua (seção 4).
+- **Privacidade (`/privacidade`):** o texto cita só "site, tráfego pago, design"; faltam Sistemas e Automação. Também
+  cita a Vercel como hospedagem (pendência da seção 8). Texto legal não alterado sem o seu ok.
 
 ### Material
 - Canal de contato (seção 9). Sem ele o site leva só ao Builder.
@@ -295,5 +298,8 @@ tela) ou simplesmente não mostra o recurso.
 - 112 imagens opcionais com prompt pronto, também no manifesto.
 
 ### Verificar
+- **Limite de envios:** o formulário identifica o visitante pelo primeiro valor de `x-forwarded-for`, que um robô pode
+  forjar se a Hostinger não o sobrescrever. É anterior à 2.0. Conferir no ambiente publicado.
+- **`semver` dentro de `sharp`:** aviso moderado do `npm audit`, com correção disponível.
 - Teste em celular físico (Android e iPhone).
 - Kai Hikari: marcadores pendentes e botão ao vivo (seção 2).

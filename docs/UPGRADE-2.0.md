@@ -95,7 +95,7 @@ verde de Sites. O **rosa** é a cor mais distante das outras quatro. A cor vive 
 flowchart TD
   H[Home ou anúncio] --> E[Escolha do serviço]
   H -->|?servico=id| Q
-  E --> Q[3 a 5 perguntas do serviço]
+  E --> Q[Perguntas do serviço: 2 a 5]
   Q --> A[Serviço adicionado]
   A -->|adicionar outro| E
   A -.->|sugestão opcional: Quero ver| Q
@@ -144,8 +144,18 @@ A ordem é a prioridade. O motivo exibido fica em `data/recommendations.ts`.
 | Sugestão aceita → envio → painel | `e2e/admin-upgrade-2.spec.ts` |
 | Home: abas, menu e rolagem lateral de 360 a 1440 px | `e2e/home.spec.ts` |
 
-`npx playwright test` sobe o próprio servidor com banco em memória. Para testar o build de produção:
-`E2E_TEST_MODE=true npx next start --port 3100` e rodar só Chromium/Firefox (o WebKit exige HTTPS).
+**Ver localmente (PowerShell, na pasta do projeto):**
+
+```powershell
+npm run build
+$env:E2E_TEST_MODE='true'; npx next start --port 3100
+```
+
+Abra `http://localhost:3100` e `http://localhost:3100/admin` (login de teste em `lib/testing/e2eStore.ts`). O `npm run build`
+só é necessário quando o código muda. Os leads ficam na memória e somem ao fechar.
+
+`npx playwright test` sobe o próprio servidor de desenvolvimento. Contra o build de produção, rode só
+Chromium/Firefox (o WebKit exige HTTPS).
 
 **Nunca envie o formulário num servidor local sem `E2E_TEST_MODE=true`:** `.env.local` aponta para o banco real.
 
@@ -157,7 +167,7 @@ A ordem é a prioridade. O motivo exibido fica em `data/recommendations.ts`.
 | Vitest | 934 de 934 |
 | Playwright, build de produção: Chromium, Firefox, Chrome no celular (emulado) | 82, 8 e 8 aprovados |
 | Playwright, servidor de desenvolvimento: Safari e Safari no celular (WebKit emulado) | 8 e 8 aprovados |
-| axe (WCAG A e AA), 8 telas em 1440 e 390 px | Nenhum aviso |
+| axe (WCAG A e AA), 11 telas em 1440 e 390 px | Nenhum aviso |
 | `npm audit` (produção) | 1 moderado: `semver` dentro de `sharp`, anterior a esta entrega e não alterado |
 
 - Com duas suítes ao mesmo tempo, Firefox, WebKit e parte do Vitest estouraram o tempo limite. Os números acima de
@@ -169,7 +179,10 @@ A ordem é a prioridade. O motivo exibido fica em `data/recommendations.ts`.
 
 - **Antes de publicar:** nada a fazer. O site no ar não mudou; `git switch master` mostra a versão anterior.
 - **Consultar ou recuperar um arquivo:** `git show checkpoint-2026-12-23-antes-upgrade-2.0:<caminho>`.
-- **Depois de publicar:** reverter o merge no `master` com `git revert -m 1 <commit do merge>` e publicar de novo.
+- **Ao publicar (só com autorização):** `git switch master` e `git merge --no-ff feature/upgrade-2.0`. O `--no-ff` cria o
+  commit de merge, que é o que permite desfazer tudo de uma vez. O push no `master` publica sozinho.
+- **Depois de publicar:** `git revert -m 1 <commit do merge>` e novo push. O Next 16.4.6 (`55c99a5`), que já estava no
+  `master` local sem push, continua: ele não faz parte do merge.
 - **Atenção:** a versão anterior não conhece os serviços `sistemas` e `automacao`. Leads da 2.0 continuam inteiros no
   banco, mas o painel antigo pode falhar ao abrir esses leads. Antes de reverter, exporte ou anote os que chegaram.
 - Não há migração para desfazer.

@@ -51,7 +51,7 @@ export default function MyUpgradeItem({ serviceId, item, onEdit, onRemove }: MyU
             {visible.map((entry) => (
               <li key={entry.question} className={styles.summaryLine}>
                 {/* Rótulo curto quando existe (ex.: "Investimento mensal em anúncios"), senão a pergunta. */}
-                {getSummaryAnswerContext(serviceId, entry) ?? entry.question}: {entry.answer}
+                {(getSummaryAnswerContext(serviceId, entry) ?? entry.question).replace(/([^?])$/, "$1:")} {entry.answer}
               </li>
             ))}
           </ul>
