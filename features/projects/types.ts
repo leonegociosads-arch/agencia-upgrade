@@ -59,7 +59,7 @@ export interface ProjectFeature {
   text: string;
 }
 
-export type ProjectLiveLinkStatus = "active" | "finalizing";
+export type ProjectLiveLinkStatus = "active" | "finalizing" | "paused";
 
 /** Texto do selo mostrado no lugar do link quando `liveLinkStatus` é `"finalizing"`. */
 export const PROJECT_FINALIZING_LABEL = "Projeto em finalização";
@@ -87,6 +87,7 @@ export interface ProjectCase {
    * - `"active"`: o botão leva ao site real (nova aba);
    * - `"finalizing"`: o site do cliente ainda tem conteúdo pendente, então o case NÃO linka para ele —
    *   no lugar do botão aparece o selo discreto "Projeto em finalização" e o domínio fica só como texto.
+   * - `"paused"`: projeto entregue, mas o endereço está fora do ar: só o domínio como texto, sem botão nem selo.
    * Para reativar o link basta trocar o valor para `"active"` (nada no componente muda).
    */
   liveLinkStatus: ProjectLiveLinkStatus;

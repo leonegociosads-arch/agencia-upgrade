@@ -88,7 +88,7 @@ Para o case não levar o visitante a um site "pela metade", o botão "Ver projet
 - No lugar do botão aparece o selo discreto **"Projeto em finalização"** (`ProjectStatusBadge`). O domínio fica
   só como texto (não é link). Capturas, textos e recursos do case continuam iguais.
 - O teaser de projetos da Home usa o mesmo dado: o Kai Hikari leva a `/projetos#kai-hikari`, nunca ao site.
-- SM Design continua com `liveLinkStatus: "active"` e o link funcionando.
+- SM Design: em 23/12/2026 o domínio foi suspenso (verificação do titular pendente) e o case passou a `liveLinkStatus: "paused"`: sem botão, domínio só como texto e "Projeto entregue" na Home. Quando o site abrir de novo, voltar para `"active"` e ajustar `projects.test.ts`.
 
 **Como reativar:** quando os 9 marcadores estiverem preenchidos no site do Kai Hikari, troque
 `liveLinkStatus: "finalizing"` por `liveLinkStatus: "active"` no case `kai-hikari` e atualize o teste

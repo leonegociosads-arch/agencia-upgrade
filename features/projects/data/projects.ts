@@ -63,7 +63,8 @@ export const PROJECT_CASES: readonly ProjectCase[] = [
       },
     ],
     liveUrl: "https://www.smdesignoficial.com/",
-    liveLinkStatus: "active",
+    // 23/12/2026: domínio suspenso (verificação do titular pendente). Voltar para "active" quando abrir.
+    liveLinkStatus: "paused",
     media: {
       domain: "smdesignoficial.com",
       desktop: {

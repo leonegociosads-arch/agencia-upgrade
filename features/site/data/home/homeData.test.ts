@@ -82,10 +82,11 @@ describe("dados dos cases (portfólio)", () => {
     expect(HOME_PROJECTS.map((project) => project.slug)).toEqual(HOME_PORTFOLIO_TARGETS.filter((target) => target !== "all"));
   });
 
-  it("status honesto: SM no ar, Kai em finalização (mesmo dado de /projetos), MZR em desenvolvimento", () => {
+  it("status honesto: SM conforme o link ao vivo, Kai em finalização (mesmo dado de /projetos), MZR em desenvolvimento", () => {
     const status = Object.fromEntries(HOME_PROJECTS.map((project) => [project.slug, project.status]));
     const kai = PROJECT_CASES.find((project) => project.slug === "kai-hikari");
-    expect(status["sm-design"]).toBe("live");
+    const sm = PROJECT_CASES.find((project) => project.slug === "sm-design");
+    expect(status["sm-design"]).toBe(sm?.liveLinkStatus === "active" ? "live" : "delivered");
     expect(status["kai-hikari"]).toBe(kai?.liveLinkStatus === "active" ? "live" : "finalizing");
     expect(status["mzr-grafix"]).toBe("development");
   });

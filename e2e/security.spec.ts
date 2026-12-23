@@ -47,7 +47,7 @@ test("Seção 74 — rate limit de login: a 6ª tentativa em sequência é bloqu
   await expect(page.getByText("Muitas tentativas de login. Aguarde alguns minutos e tente de novo.")).toBeVisible();
 });
 
-test("Seção 78 — nenhum open redirect: um parâmetro de URL suspeito não redireciona para fora do site", async ({ page }) => {
+test("Seção 78 — nenhum open redirect: um parâmetro de URL suspeito não redireciona para fora do site", async ({ page, baseURL }) => {
   await page.goto("/admin/login?redirect=https://exemplo-malicioso.test");
-  await expect(page).toHaveURL(/^http:\/\/localhost:3100\/admin\/login/);
+  await expect(page).toHaveURL((url) => url.origin === new URL(baseURL!).origin && url.pathname === "/admin/login");
 });

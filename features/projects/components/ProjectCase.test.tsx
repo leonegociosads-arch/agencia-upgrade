@@ -29,7 +29,7 @@ describe("ProjectCase (Etapa Ver Projetos)", () => {
   });
 
   it("CTA abre o site real em nova aba, com rel seguro e nome acessível único", () => {
-    render(<ProjectCase project={SM_DESIGN} />);
+    render(<ProjectCase project={{ ...SM_DESIGN, liveLinkStatus: "active" }} />);
 
     const link = screen.getByRole("link", { name: /ver projeto ao vivo: sm design \(abre em nova aba\)/i });
     expect(link.getAttribute("href")).toBe("https://www.smdesignoficial.com/");
@@ -56,8 +56,9 @@ describe("ProjectCase (Etapa Ver Projetos)", () => {
     expect(screen.queryByText("Projeto em finalização")).toBeNull();
   });
 
-  it("SM Design continua com o link ao vivo e sem selo de finalização", () => {
-    render(<ProjectCase project={SM_DESIGN} />);
+  it("SM Design pausado: sem link para o endereço fora do ar e sem selo de finalização", () => {
+    const { container } = render(<ProjectCase project={SM_DESIGN} />);
+    expect(container.querySelector('a[href*="smdesignoficial"]')).toBeNull();
     expect(screen.queryByText("Projeto em finalização")).toBeNull();
   });
 

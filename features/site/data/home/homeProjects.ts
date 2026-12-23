@@ -67,7 +67,7 @@ export const HOME_PROJECTS: readonly HomeProject[] = [
     index: "01",
     name: sm.name,
     category: "E-commerce e gestão de produção",
-    status: sm.liveLinkStatus === "active" ? "live" : "finalizing",
+    status: sm.liveLinkStatus === "active" ? "live" : "delivered",
     need: sm.context.need,
     solution: sm.context.solution,
     // Títulos de `screen`/`backstage` do case (todos conferidos).

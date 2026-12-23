@@ -18,7 +18,7 @@ export interface ProjectMediaProps {
   sizes?: string;
   /** `sizes` da tela do celular (padrão: o tamanho usado em `/projetos`). */
   phoneSizes?: string;
-  /** Legenda "Telas reais do site no ar" embaixo da moldura (padrão: visível). */
+  /** Legenda "Telas reais do site" embaixo da moldura (padrão: visível). */
   showCaption?: boolean;
   className?: string;
 }
@@ -84,7 +84,7 @@ export default function ProjectMedia({
       )}
       {showCaption && (
         <figcaption className={styles.caption}>
-          {media.video ? "Demonstração de navegação" : "Telas reais do site no ar"}
+          {media.video ? "Demonstração de navegação" : "Telas reais do site"}
         </figcaption>
       )}
     </figure>

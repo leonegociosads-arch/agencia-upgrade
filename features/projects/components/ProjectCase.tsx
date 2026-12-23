@@ -132,9 +132,9 @@ export default function ProjectCase({ project }: ProjectCaseProps) {
               </>
             ) : (
               <>
-                {/* Link ao vivo desativado por dado (`liveLinkStatus: "finalizing"`): selo de status no
-                    lugar do botão e o domínio só como texto, sem link. */}
-                <ProjectStatusBadge />
+                {/* Link ao vivo desativado por dado: domínio só como texto. O selo de status aparece só em
+                    `"finalizing"`; `"paused"` é um projeto entregue com o endereço fora do ar. */}
+                {project.liveLinkStatus === "finalizing" && <ProjectStatusBadge />}
                 <Text as="span" size="caption" color="secondary">
                   {project.media.domain}
                 </Text>

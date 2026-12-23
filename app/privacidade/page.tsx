@@ -63,7 +63,7 @@ export default function PrivacidadePage() {
           usa o Builder, para que servem, com quem podem ser compartilhados e quais direitos você
           tem sobre eles.
         </Text>
-        <Text as="p" size="sm" color="disabled">
+        <Text as="p" size="sm" color="secondary">
           Última atualização: {LAST_UPDATED}.
         </Text>
 

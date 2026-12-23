@@ -16,9 +16,9 @@ describe("PROJECT_CASES (Etapa Ver Projetos)", () => {
     ]);
   });
 
-  it("status do link ao vivo: SM Design ativo; Kai Hikari em finalização (sem link até o conteúdo ficar pronto)", () => {
+  it("status do link ao vivo: SM Design pausado (domínio fora do ar); Kai Hikari em finalização (sem link até o conteúdo ficar pronto)", () => {
     expect(PROJECT_CASES.map((project) => [project.slug, project.liveLinkStatus])).toEqual([
-      ["sm-design", "active"],
+      ["sm-design", "paused"],
       ["kai-hikari", "finalizing"],
     ]);
   });

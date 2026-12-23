@@ -15,10 +15,7 @@ export const alt = SITE_NAME;
  * raciocínio de `app/icon.tsx`: sem nenhum arquivo de imagem novo para versionar, sempre em sincronia
  * com a marca/copy reais.
  *
- * Páginas específicas podem sobrescrever isso com seu próprio `opengraph-image` mais à frente
- * (nenhuma nesta fase precisa: `/projetos`/`/privacidade` são institucionais simples, e
- * `/builder`/`/admin` são `noindex` — não faz sentido investir numa imagem de compartilhamento
- * própria para eles agora).
+ * `/projetos` e `/privacidade` reexportam esta imagem (têm `openGraph` próprio e não herdariam a daqui).
  */
 export default async function OpengraphImage() {
   const logo = await readFile(join(process.cwd(), "public", "logo-mark.png"));
