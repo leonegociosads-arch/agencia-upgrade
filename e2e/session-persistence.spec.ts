@@ -26,12 +26,12 @@ test("refresh no Meu Upgrade / após confirmar um serviço preserva o serviço c
   await page.reload();
   await dismissConsentBanner(page);
   await page.getByRole("button", { name: /^Meu Upgrade/ }).click();
-  await expect(myUpgradeText(page, "Criar um site")).toBeVisible();
+  await expect(myUpgradeText(page, "Criar ou melhorar meu site")).toBeVisible();
 });
 
 test("Seção 19 — teste crítico: confirmed (E-commerce) e draft (Institucional) sobrevivem separados a um refresh", async ({ page }) => {
   await gotoBuilder(page);
-  await selectService(page, "Criar um site");
+  await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Loja Virtual / E-commerce");
   // Confirma o E-commerce completo primeiro.
   await page.getByRole("button", { name: /^Catálogo e pedidos/ }).click();
@@ -50,7 +50,7 @@ test("Seção 19 — teste crítico: confirmed (E-commerce) e draft (Institucion
   await expect(page.getByRole("heading", { name: "Onde você quer gerar o resultado?" })).toBeVisible();
   // ...e o Site (E-commerce) confirmado antes continua intacto no Meu Upgrade.
   await page.getByRole("button", { name: /^Meu Upgrade/ }).click();
-  await expect(myUpgradeText(page, "Criar um site")).toBeVisible();
+  await expect(myUpgradeText(page, "Criar ou melhorar meu site")).toBeVisible();
 });
 
 test("Seção 22 — localStorage corrompido: o app inicia normalmente (não trava, não lança erro)", async ({ page }) => {
@@ -82,6 +82,6 @@ test("Seção 23 — 'Começar de novo' remove a sessão e volta ao estado inici
 
   await expect(page.getByRole("heading", { name: "Upgrade." })).toBeVisible();
   const stored = await page.evaluate((key) => window.localStorage.getItem(key), BUILDER_STORAGE_KEY);
-  const hasConfirmedServices = stored ? JSON.stringify(JSON.parse(stored)).includes("Criar um site") : false;
+  const hasConfirmedServices = stored ? JSON.stringify(JSON.parse(stored)).includes("Criar ou melhorar meu site") : false;
   expect(hasConfirmedServices).toBe(false);
 });

@@ -41,6 +41,24 @@ export default function ServiceIcon({ serviceId, className }: ServiceIconProps) 
     );
   }
 
+  if (serviceId === "sistemas") {
+    return (
+      <svg {...SHARED} width="22" height="22" className={className} aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16M15 4v16" />
+        <path d="M5.5 8.500h1M11.5 8.500h1M11.5 12h1M17.5 8.500h1" />
+      </svg>
+    );
+  }
+
+  if (serviceId === "automacao") {
+    return (
+      <svg {...SHARED} width="22" height="22" className={className} aria-hidden="true">
+        <path d="M13 2.5 5 13.500h6l-1 8 8.5-11.500h-6z" />
+      </svg>
+    );
+  }
+
   return (
     <svg {...SHARED} width="22" height="22" className={className} aria-hidden="true">
       <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />

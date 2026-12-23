@@ -1,4 +1,4 @@
-import type { ProjectSnapshot } from "../../builder/types";
+import type { AnswerValue, ProjectSnapshot } from "../../builder/types";
 import { LEAD_SCORE_RULES, LEAD_SCORE_VERSION, type LeadScoreContext } from "./leadScoreConfig";
 import { getLeadScoreTier, type LeadScoreTier } from "./getLeadScoreTier";
 
@@ -14,6 +14,14 @@ export interface LeadScoreResult {
   version: number;
 }
 
+function asText(value: AnswerValue | undefined): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function asList(value: AnswerValue | undefined): string[] | undefined {
+  return Array.isArray(value) ? value : undefined;
+}
+
 /**
  * Extrai do `ProjectSnapshot` só o que as regras de `leadScoreConfig.ts` precisam — nunca lê
  * `serviceDraft`, `leadDraft` nem qualquer estado de UI (o Lead Score usa SOMENTE dados
@@ -22,6 +30,8 @@ export interface LeadScoreResult {
 function buildLeadScoreContext(snapshot: ProjectSnapshot): LeadScoreContext {
   const site = snapshot.services.find((service) => service.serviceId === "site");
   const trafego = snapshot.services.find((service) => service.serviceId === "trafego");
+  const sistemas = snapshot.services.find((service) => service.serviceId === "sistemas");
+  const automacao = snapshot.services.find((service) => service.serviceId === "automacao");
   const design = snapshot.services.find((service) => service.serviceId === "design");
 
   return {
@@ -30,6 +40,11 @@ function buildLeadScoreContext(snapshot: ProjectSnapshot): LeadScoreContext {
     trafegoInvestimento: typeof trafego?.answers.trafego_investimento === "string" ? trafego.answers.trafego_investimento : undefined,
     trafegoExperiencia: typeof trafego?.answers.trafego_experiencia === "string" ? trafego.answers.trafego_experiencia : undefined,
     designServico: design?.answers.design_servico as string | string[] | undefined,
+    sistemasNecessidades: asList(sistemas?.answers.sistemas_necessidade),
+    sistemasUsuarios: asText(sistemas?.answers.sistemas_usuarios),
+    sistemasControleAtual: asText(sistemas?.answers.sistemas_controle_atual),
+    automacaoAlvos: asList(automacao?.answers.automacao_alvo),
+    automacaoFerramentas: asList(automacao?.answers.automacao_ferramentas),
   };
 }
 

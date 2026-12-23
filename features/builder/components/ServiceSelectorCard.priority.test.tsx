@@ -1,39 +1,28 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
+import { SERVICE_IDS, SERVICES } from "../data/services";
 import ServiceSelectorCard from "./ServiceSelectorCard";
 
 afterEach(cleanup);
 
-function renderCard(serviceId: "site" | "trafego" | "design", highPriority = false) {
-  return render(
-    <ServiceSelectorCard
-      serviceId={serviceId}
-      label={serviceId}
-      configured={false}
-      disabled={false}
-      active={false}
-      dimmed={false}
-      onHoverChange={() => {}}
-      onSelect={() => {}}
-      highPriority={highPriority}
-    />,
-  );
-}
-
-describe("ServiceSelectorCard — carregamento das artes (performance, auditoria 09/11/2026)", () => {
-  it("nenhuma carta é 'preguiçosa' (as três ficam acima da dobra)", () => {
-    for (const id of ["site", "trafego", "design"] as const) {
-      const { container, unmount } = renderCard(id);
-      expect(container.querySelector("img")?.getAttribute("loading")).not.toBe("lazy");
-      unmount();
-    }
-  });
-
-  it("a carta central do carrossel do celular baixa com prioridade alta", () => {
-    const { container } = renderCard("trafego", true);
-    const img = container.querySelector("img");
-    expect(img?.getAttribute("fetchpriority")).toBe("high");
-    expect(img?.getAttribute("loading")).toBe("eager");
+describe("ServiceSelectorCard — carta desenhada em código (2.0)", () => {
+  it.each(SERVICE_IDS)("%s: nome e chamada são texto real, sem baixar nenhuma imagem", (serviceId) => {
+    const { container } = render(
+      <ServiceSelectorCard
+        index={0}
+        serviceId={serviceId}
+        label={SERVICES[serviceId].label}
+        configured={false}
+        disabled={false}
+        active={false}
+        dimmed={false}
+        onHoverChange={() => {}}
+        onSelect={() => {}}
+      />,
+    );
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByText(SERVICES[serviceId].name)).toBeTruthy();
+    expect(screen.getByText(SERVICES[serviceId].label)).toBeTruthy();
   });
 });

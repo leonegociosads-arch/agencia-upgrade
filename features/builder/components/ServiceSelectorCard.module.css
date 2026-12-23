@@ -16,16 +16,22 @@
  * camadas animam a mesma propriedade ao mesmo tempo.
  */
 .floatOuter {
+  display: flex;
   transform: rotate(var(--card-base-rotate, 0deg));
   width: 100%;
 }
 
 .tilt {
   position: relative;
-  display: block;
+  display: flex;
   width: 100%;
-  aspect-ratio: 1 / 1;
+  /* Unidades do container (`cqi`): o texto acompanha a largura do card, na fileira ou no carrossel. */
+  container-type: inline-size;
   border: none;
+  border-radius: 22px;
+  color: var(--ds-color-text-primary);
+  font: inherit;
+  text-align: left;
   background: none;
   padding: 0;
   cursor: pointer;
@@ -67,25 +73,125 @@
  * (Fase C: "card selecionado avança ligeiramente") entra via GSAP no clique, isto só garante que o
  * estado final visual (caso a transição de cena demore a montar) já fique coerente. */
 .tilt.selected {
-  filter: brightness(1.12) contrast(1.05) drop-shadow(0 22px 34px rgba(45, 185, 88, 0.25));
+  filter: brightness(1.12) contrast(1.05) drop-shadow(0 22px 34px rgba(var(--svc-rgb), 0.25));
 }
 
-/* Máscara de recentragem (ver comentário em `ServiceSelectorCard.tsx` sobre o offset de conteúdo
- * medido em cada PNG). `overflow: hidden` fica AQUI, numa camada interna — nunca em `.tilt` (o
- * `<button>`), porque um `overflow: hidden` no mesmo elemento que tem `filter: drop-shadow` (Seção
- * `.tilt.active` abaixo) cortaria a própria sombra do glow de hover. */
-.imageMask {
+.frame {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-}
-
-.image {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  overflow: visible;
   pointer-events: none;
-  user-select: none;
+}
+
+.frameOuter {
+  fill: #0a0e13;
+  stroke: rgba(var(--svc-rgb), 0.85);
+  stroke-width: 2.5px;
+  filter: drop-shadow(0 0 7px rgba(var(--svc-rgb), 0.38));
+  transition: stroke var(--ds-duration-slow) var(--ds-easing-base);
+}
+
+.frameInner {
+  fill: rgba(var(--svc-rgb), 0.045);
+  stroke: rgba(255, 255, 255, 0.13);
+  stroke-width: 1px;
+}
+
+.tilt.active .frameOuter {
+  stroke: rgb(var(--svc-rgb));
+  filter: drop-shadow(0 0 14px rgba(var(--svc-rgb), 0.55));
+}
+
+.plate {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 136cqi;
+  padding: 10.5cqi 11cqi 13cqi;
+}
+
+.plateTop {
+  display: flex;
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  padding: 0.3em 0.7em;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  font-family: var(--ds-font-display);
+  font-size: clamp(0.75rem, 6cqi, 1rem);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.artWrap {
+  display: block;
+  margin: 2cqi -3cqi 5cqi;
+}
+
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 14px rgba(var(--svc-rgb), 0.22));
+}
+
+.name {
+  font-family: var(--ds-font-display);
+  font-size: clamp(1.05rem, 8.4cqi, 1.75rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.description {
+  margin-top: 3.5cqi;
+  font-size: clamp(0.8125rem, 5.7cqi, 1.0625rem);
+  line-height: 1.4;
+  color: #b9c2cb;
+}
+
+.plateFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4cqi;
+  margin-top: auto;
+  padding-top: 5cqi;
+}
+
+.call {
+  padding-top: 0.7em;
+  border-top: 2px solid rgba(var(--svc-rgb), 0.7);
+  font-size: clamp(0.75rem, 5.2cqi, 1rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+}
+
+.go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(36px, 18cqi, 58px);
+  aspect-ratio: 1;
+  border: 2px solid rgb(var(--svc-rgb));
+  border-radius: 50%;
+  background: #05070a;
+  box-shadow: 0 0 12px rgba(var(--svc-rgb), 0.3);
+}
+
+.go svg {
+  width: 48%;
 }
 
 /* Indicador de "já configurado" (funcionalidade existente antes desta reformulação visual — o
@@ -94,24 +200,7 @@
  * badge é uma camada de interface por cima, exatamente como o resto da interação. */
 .badge {
   position: absolute;
-  top: var(--ds-space-4);
-  right: var(--ds-space-4);
+  top: 9cqi;
+  right: 10cqi;
   z-index: 1;
 }
-
-/* Só para leitores de tela/testes automatizados — o rótulo real do serviço nunca aparece
- * visualmente (a arte do card já comunica isso), mas continua no DOM como texto de verdade, não só
- * como `aria-label` (padrão "visually hidden", nunca `display:none`/`visibility:hidden`, que
- * removeriam do texto acessível também). */
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-

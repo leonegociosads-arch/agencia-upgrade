@@ -14,7 +14,7 @@ describe("buildProjectSummary", () => {
     const summary = buildProjectSummary(confirmed);
     expect(summary).toHaveLength(1);
     expect(summary[0].serviceId).toBe("site");
-    expect(summary[0].title).toBe("Criar um site");
+    expect(summary[0].title).toBe("Sites e Lojas Virtuais");
     expect(summary[0].items.map((i) => i.answer)).toContain("Site Institucional");
   });
 

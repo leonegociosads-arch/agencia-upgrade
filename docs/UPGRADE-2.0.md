@@ -17,7 +17,7 @@ automação). Quem quer só um serviço continua sendo bem-vindo.
 | `trafego` | Tráfego Pago | Atrair mais clientes | roxo |
 | `design` | Design e Social Media | Fortalecer minha marca | azul |
 | `sistemas` | Sistemas Sob Medida | Organizar e controlar minha empresa | laranja |
-| `automacao` | Automação e Inteligência Artificial | Economizar tempo e automatizar tarefas | ver seção 7 |
+| `automacao` | Automação e Inteligência Artificial | Economizar tempo e automatizar tarefas | rosa |
 
 ## 3. Árvore do Builder (fluxo versão 2)
 
@@ -66,3 +66,9 @@ No máximo uma em "Serviço adicionado"; no resumo, até duas. No lead, "aceita"
 Hero → Problemas → Soluções (5 pilares) → Sistemas → Automação e IA → Por tipo de negócio → Projetos e
 produtos → Como funciona → Convite ao Builder → Perguntas → CTA final.
 Componentes que saíram da página continuam no repositório até a aprovação final.
+
+## 7. Cor da Automação
+
+A sugestão inicial era ciano, se não conflitasse. Lado a lado, o ciano ficou perto demais do azul de Design e do
+verde de Sites. O **rosa** é a cor mais distante das outras quatro. A cor vive em `styles/tokens.css`
+(`[data-service]`) e nos tons do Builder (`pink`); trocar é mudar esses valores.

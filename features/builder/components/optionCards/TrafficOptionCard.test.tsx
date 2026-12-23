@@ -54,20 +54,22 @@ describe("TrafficOptionCard (laboratório visual — 1ª pergunta de Tráfego Pa
 
   it("Site usa o mesmo card em tom verde nas perguntas de lista; a cena especial de recursos segue como estava", async () => {
     const { container } = renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
-    await screen.findByRole("heading", { name: "Que tipo de site você precisa?" });
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
+    await screen.findByRole("heading", { name: "Do que você precisa?" });
     expect(container.querySelectorAll('img[src*="site_tipo"]')).toHaveLength(0);
     expect(screen.getByText("05")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Loja Virtual/ }));
-    // 2ª pergunta do Site = cena especial (banner branco): continua com o post-it e o botão Próxima.
+    fireEvent.click(await screen.findByText("Promoções e destaques"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    // 3ª pergunta do Site = cena especial (banner branco): continua com o post-it e o botão Próxima.
     expect(await screen.findByRole("button", { name: /Próxima/ })).toBeTruthy();
     expect(container.querySelector('img[src*="sticky-note.png"]')).not.toBeNull();
   });
 
   it("Design usa o mesmo card em tom azul; a cena especial (banner branco) segue como estava", async () => {
     const { container } = renderBuilder();
-    fireEvent.click(screen.getByText("Fortalecer minha marca e conteúdo"));
+    fireEvent.click(screen.getByText("Fortalecer minha marca"));
     await screen.findByRole("heading", { name: "O que sua marca precisa?" });
     expect(container.querySelectorAll('img[src*="design_servico"]')).toHaveLength(0);
     expect(screen.getByText("06")).toBeTruthy();
@@ -79,7 +81,7 @@ describe("TrafficOptionCard (laboratório visual — 1ª pergunta de Tráfego Pa
 
   it("Design em pacote: lista de várias escolhas com 'Continuar' avança com as opções marcadas", async () => {
     const { container } = renderBuilder();
-    fireEvent.click(screen.getByText("Fortalecer minha marca e conteúdo"));
+    fireEvent.click(screen.getByText("Fortalecer minha marca"));
     fireEvent.click(await screen.findByRole("button", { name: /Montar um pacote/ }));
     await screen.findByRole("heading", { name: "Quais serviços você quer incluir no seu pacote?" });
     expect(container.querySelectorAll('img[src*="design_servico-pacote"]')).toHaveLength(0);

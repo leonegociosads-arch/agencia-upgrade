@@ -47,34 +47,34 @@ function callsFor(mock: typeof trackEventMock, name: string) {
 describe("Disparo de eventos de analytics (Fase 17) — integração via BuilderShell", () => {
   it("TESTE 1 — builder_started dispara uma vez no momento correto (hidratação)", async () => {
     renderBuilder();
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     expect(trackFunnelMilestoneMock).toHaveBeenCalledWith("builder_started", {});
   });
 
   it("TESTE 2 — service_selected registra o serviceId correto ao escolher um serviço NOVO", async () => {
     renderBuilder();
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
-    fireEvent.click(screen.getByText("Criar um site"));
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     expect(trackEventMock).toHaveBeenCalledWith("service_selected", { serviceId: "site" });
   });
 
   it("service_selected NÃO dispara ao reabrir um serviço já configurado (isso é edição)", async () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     trackEventMock.mockClear();
 
-    fireEvent.click(screen.getByText("Criar um site")); // já configurado -> reabre para editar
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site")); // já configurado -> reabre para editar
     expect(callsFor(trackEventMock, "service_selected")).toHaveLength(0);
   });
 
   it("TESTE 3 — service_completed dispara após CONFIRMAÇÃO (auto-save), não apenas ao selecionar", async () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     expect(callsFor(trackEventMock, "service_completed")).toHaveLength(0);
 
     fireEvent.click(screen.getByText("Ainda não sei"));
@@ -86,15 +86,15 @@ describe("Disparo de eventos de analytics (Fase 17) — integração via Builder
 
   it("service_edited dispara ao confirmar uma edição (nunca service_completed de novo)", async () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
     fireEvent.click(screen.getByRole("button", { name: /Editar/ }));
-    await screen.findByText("Editando Criar um site");
+    await screen.findByText("Editando Criar ou melhorar meu site");
     trackEventMock.mockClear();
 
     fireEvent.click(screen.getByRole("button", { name: "Confirmar alterações" }));
@@ -104,14 +104,14 @@ describe("Disparo de eventos de analytics (Fase 17) — integração via Builder
 
   it("service_removed registra o serviceId ao remover pelo Meu Upgrade", async () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Remover Criar um site" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover Criar ou melhorar meu site" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remover" }));
 
     expect(trackEventMock).toHaveBeenCalledWith("service_removed", { serviceId: "site" });
@@ -119,12 +119,12 @@ describe("Disparo de eventos de analytics (Fase 17) — integração via Builder
 
   it("TESTE 4 — upgrade_reviewed dispara ao entrar no Resumo, com service_count/service_ids", async () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
     fireEvent.click(screen.getByRole("button", { name: "Finalizar projeto" }));
 
@@ -134,12 +134,12 @@ describe("Disparo de eventos de analytics (Fase 17) — integração via Builder
 
   it("TESTE 5 — contact_started dispara ao entrar na etapa de contato", async () => {
     renderBuilder();
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
     fireEvent.click(screen.getByRole("button", { name: "Finalizar projeto" }));
     await screen.findByRole("heading", { name: "Seu Upgrade está quase pronto!" });
@@ -151,12 +151,12 @@ describe("Disparo de eventos de analytics (Fase 17) — integração via Builder
   });
 
   async function reachContactStep() {
-    fireEvent.click(screen.getByText("Criar um site"));
+    fireEvent.click(screen.getByText("Criar ou melhorar meu site"));
     fireEvent.click(screen.getByText("Ainda não sei"));
     fireEvent.click(screen.getByText("Vou criar do zero"));
     await screen.findByRole("heading", { name: /Serviço adicionado/ });
     fireEvent.click(screen.getByText("Adicionar outro serviço"));
-    await screen.findByText("Selecione um serviço para montarmos a solução ideal para o seu momento.");
+    await screen.findByText("Escolha por onde começar. Você pode combinar mais de um serviço.");
     fireEvent.click(screen.getByRole("button", { name: /Meu Upgrade/ }));
     fireEvent.click(screen.getByRole("button", { name: "Finalizar projeto" }));
     await screen.findByRole("heading", { name: "Seu Upgrade está quase pronto!" });

@@ -36,7 +36,7 @@ export const NEEDS_CONTENT = {
  * Os 4 caminhos. Sites, tráfego e design abrem o Builder com o serviço já escolhido. Sistemas ainda
  * não têm um caminho próprio no Builder (pendência registrada em `docs/DECISIONS.md`): o card abre o
  * Builder na escolha de serviços, e a dica mostra onde a ideia de sistema já cabe hoje (o serviço
- * "Criar um site" tem a opção "Plataforma / Sistema", com login, painel e integrações).
+ * "Criar ou melhorar meu site" tem a opção "Plataforma / Sistema", com login, painel e integrações).
  */
 export const SERVICE_PATHS: readonly ServicePath[] = [
   {
@@ -54,7 +54,7 @@ export const SERVICE_PATHS: readonly ServicePath[] = [
     description: "Plataformas, aplicações web, ferramentas de gestão e produtos digitais desenvolvidos sob medida.",
     cta: "Tirar minha ideia do papel",
     href: builderHref(),
-    hint: "No Builder, escolha “Criar um site” e depois “Plataforma / Sistema”.",
+    hint: "No Builder, escolha “Criar ou melhorar meu site” e depois “Plataforma / Sistema”.",
   },
   {
     id: "trafego",

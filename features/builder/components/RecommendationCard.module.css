@@ -1,0 +1,96 @@
+/* Usado dentro dos painéis claros ("Serviço adicionado" e Resumo). Mais leve que os cards de serviço:
+ * é uma sugestão, não um item do projeto. */
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border: 1.5px dashed color-mix(in srgb, rgb(var(--svc-rgb)) 65%, #24303a);
+  border-radius: 14px;
+  background: color-mix(in srgb, rgb(var(--svc-rgb)) 8%, #ffffff);
+  text-align: left;
+  color: #0c1419;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #0b0f14;
+  color: rgb(var(--svc-rgb));
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.kicker {
+  font-family: var(--ds-font-body);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #46525d;
+}
+
+.reason {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #2b3640;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 10px;
+}
+
+.accept,
+.dismiss {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.accept {
+  border: 1.5px solid #0c2025;
+  background: #fff;
+  color: #0c2025;
+}
+
+.accept:hover:not(:disabled) {
+  background: #0c2025;
+  color: #fff;
+}
+
+.dismiss {
+  border: none;
+  background: none;
+  color: #46525d;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dismiss:hover:not(:disabled) {
+  color: #0c1419;
+}
+
+.accept:focus-visible,
+.dismiss:focus-visible {
+  outline: 3px solid #158239;
+  outline-offset: 2px;
+}

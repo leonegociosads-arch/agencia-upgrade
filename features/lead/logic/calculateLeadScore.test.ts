@@ -149,3 +149,29 @@ describe("calculateLeadScore — determinismo e fonte dos dados", () => {
     expect(combo.reasons.find((r) => r.ruleId === "DESIGN_GESTAO_SOCIAL_MEDIA")).toBeUndefined();
   });
 });
+
+describe("calculateLeadScore — 5 serviços (versão 2)", () => {
+  it("Sistemas pesa como o antigo 'Plataforma / Sistema'", () => {
+    const antigo = calculateLeadScore(snapshot(svc("site", { site_tipo: "sistema_plataforma" })));
+    const novo = calculateLeadScore(
+      snapshot(svc("sistemas", { sistemas_necessidade: ["estoque"], sistemas_controle_atual: "planilhas", sistemas_usuarios: "eu_funcionarios" })),
+    );
+    expect(novo.score).toBe(antigo.score);
+  });
+
+  it("Automação pontua, e os 5 serviços juntos nunca passam de 100", () => {
+    const automacao = svc("automacao", { automacao_alvo: ["atendimento"], automacao_ferramentas: ["crm"] });
+    expect(calculateLeadScore(snapshot(automacao)).score).toBeGreaterThan(20);
+    const tudo = calculateLeadScore(
+      snapshot(
+        svc("site", { site_tipo: "ecommerce" }),
+        svc("trafego", { trafego_investimento: "acima_5000", trafego_experiencia: "ja_anuncio" }),
+        svc("design", { design_servico: ["identidade_visual", "edicao_video"] }),
+        svc("sistemas", { sistemas_necessidade: ["centralizar_areas"], sistemas_controle_atual: "varios_sistemas", sistemas_usuarios: "varias_unidades" }),
+        automacao,
+      ),
+    );
+    expect(tudo.score).toBe(100);
+    expect(tudo.tier).toBe("PRIORITY");
+  });
+});

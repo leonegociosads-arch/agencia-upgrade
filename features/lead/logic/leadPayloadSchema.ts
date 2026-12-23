@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SERVICE_IDS } from "../../builder/data/services";
 
 /**
  * SEGUNDA CAMADA DE VALIDAÇÃO (servidor) — `docs/IMPLEMENTATION-STAGE-12.md` já previa duas camadas
@@ -16,7 +17,7 @@ import { z } from "zod";
  * livre. Os limites abaixo não restringem nenhum uso legítimo; existem só para que um cliente
  * malicioso não consiga montar um payload arbitrariamente grande direto contra a Server Action.
  */
-const MAX_SERVICES = 10; // hoje só existem 3 serviços reais (site/trafego/design) — folga generosa
+const MAX_SERVICES = 10; // hoje existem 5 serviços (`SERVICE_IDS`) — folga generosa
 const MAX_ANSWERS_PER_SERVICE = 50; // nenhuma configuração de serviço tem hoje mais que ~15 perguntas
 const MAX_ANSWER_KEY_LENGTH = 100; // ids de pergunta reais têm poucas dezenas de caracteres
 const MAX_ANSWER_VALUE_LENGTH = 200; // ids de opção reais têm poucas dezenas de caracteres
@@ -45,10 +46,13 @@ export const leadPayloadSchema = z.object({
     websiteOrInstagram: z.string().trim().min(1).max(200).optional(),
   }),
   project: z.object({
+    /** Ausente = página aberta antes da 2.0 (fluxo 1): continua aceita. */
+    flowVersion: z.number().int().min(1).max(1000).optional(),
+    acceptedRecommendations: z.array(z.string().max(MAX_ANSWER_KEY_LENGTH)).max(20).optional(),
     services: z
       .array(
         z.object({
-          serviceId: z.enum(["site", "trafego", "design"]),
+          serviceId: z.enum(SERVICE_IDS),
           answers: answersSchema,
         }),
       )

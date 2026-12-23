@@ -22,7 +22,7 @@ describe("getOrganizationJsonLd (Fase SEO, Seções 22-24 do briefing)", () => {
     const jsonLd = getOrganizationJsonLd();
     expect(jsonLd.makesOffer).toHaveLength(3);
     const names = jsonLd.makesOffer.map((offer) => offer.itemOffered.name);
-    expect(names).toEqual(["Criar um site", "Atrair mais clientes", "Fortalecer minha marca e conteúdo"]);
+    expect(names).toEqual(["Criar ou melhorar meu site", "Atrair mais clientes", "Fortalecer minha marca"]);
   });
 });
 

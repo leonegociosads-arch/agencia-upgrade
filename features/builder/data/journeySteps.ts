@@ -6,7 +6,7 @@
 export const JOURNEY_STEPS = [
   {
     title: "Escolha o que precisa",
-    text: "Site, tráfego pago, design e social media: um serviço ou uma combinação deles.",
+    text: "Site, tráfego, design, sistema ou automação: um serviço ou uma combinação deles.",
   },
   {
     title: "Responda poucas perguntas",

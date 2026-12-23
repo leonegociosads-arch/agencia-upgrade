@@ -2,10 +2,16 @@
 // Estrutura orientada a configuração: perguntas são dados (features/builder/data/*),
 // nunca hardcoded dentro de componentes.
 
-export type ServiceId = "site" | "trafego" | "design";
+/** Os cinco pilares da Upgrade 2.0 (`docs/UPGRADE-2.0.md`). Os ids nunca mudam; serviço novo é só aditivo. */
+export type ServiceId = "site" | "trafego" | "design" | "sistemas" | "automacao";
 
 export interface ServiceDefinition {
   id: ServiceId;
+  /** Nome da categoria ("Tráfego Pago") — resumo, rodapé, admin, dados estruturados. */
+  name: string;
+  /** Nome curtíssimo, para botões e abas ("Tráfego"). */
+  shortName: string;
+  /** Chamada de ação, do ponto de vista do cliente ("Atrair mais clientes"). */
   label: string;
   shortDescription: string;
 }
@@ -16,6 +22,8 @@ export interface QuestionOption {
   id: string;
   label: string;
   description?: string;
+  /** Só em `multi_choice`: marcar esta opção desmarca as outras, e vice-versa ("Preciso de orientação"). */
+  exclusive?: boolean;
 }
 
 export type AnswerValue = string | string[];
@@ -85,6 +93,10 @@ export interface BuilderState {
    * partir do Resumo do Projeto, que É uma tela própria da qual se sai e para a qual se volta).
    */
   returnStep: BuilderStep;
+  /** Ids das recomendações (`data/recommendations.ts`) que a pessoa aceitou — só um clique dela entra aqui. */
+  acceptedRecommendations: string[];
+  /** Ids das recomendações recusadas: o serviço delas nunca é sugerido de novo nesta sessão. */
+  dismissedRecommendations: string[];
   error: { step: BuilderStep; message: string } | null;
 }
 
@@ -118,5 +130,9 @@ export interface ProjectSnapshotService {
  * sem dados pessoais do lead nesta fase.
  */
 export interface ProjectSnapshot {
+  /** Versão da árvore de perguntas (`data/flowVersion.ts`). Ausente = lead do fluxo 1 (antes da 2.0). */
+  flowVersion?: number;
   services: ProjectSnapshotService[];
+  /** Recomendações clicadas cujo serviço continua no projeto enviado. */
+  acceptedRecommendations?: string[];
 }

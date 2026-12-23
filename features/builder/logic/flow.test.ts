@@ -11,24 +11,25 @@ describe("flow: Site", () => {
     expect(estimateTotalSteps("site", { site_tipo: "nao_sei" })).toBe(2);
   });
 
-  it("pede site_recursos para os demais tipos", () => {
-    expect(getNextQuestion("site", { site_tipo: "ecommerce" })?.id).toBe("site_recursos");
-    expect(estimateTotalSteps("site", { site_tipo: "ecommerce" })).toBe(3);
+  it("pede a estrutura e depois os recursos para os demais tipos", () => {
+    expect(getNextQuestion("site", { site_tipo: "ecommerce" })?.id).toBe("site_estrutura");
+    expect(getNextQuestion("site", { site_tipo: "ecommerce", site_estrutura: ["orientacao"] })?.id).toBe("site_recursos");
+    expect(estimateTotalSteps("site", { site_tipo: "ecommerce" })).toBe(4);
   });
 
-  it("está completo com as 3 perguntas respondidas", () => {
-    const answers = { site_tipo: "ecommerce", site_recursos: ["pagamento_online"], site_situacao: "criar_do_zero" };
+  it("está completo com as 4 perguntas respondidas", () => {
+    const answers = { site_tipo: "ecommerce", site_estrutura: ["orientacao"], site_recursos: ["pagamento_online"], site_situacao: "criar_do_zero" };
     expect(getNextQuestion("site", answers)).toBeNull();
     expect(isServiceComplete("site", answers)).toBe(true);
   });
 
   it("TESTE 4 (Etapa 9) — responder a primeira pergunta avança para a pergunta correta seguinte", () => {
-    expect(getNextQuestion("site", { site_tipo: "ecommerce" })?.id).toBe("site_recursos");
+    expect(getNextQuestion("site", { site_tipo: "ecommerce" })?.id).toBe("site_estrutura");
     expect(getNextQuestion("site", { site_tipo: "nao_sei" })?.id).toBe("site_situacao");
   });
 
   it("TESTE 10 (Etapa 9) — pergunta obrigatória sem resposta não permite concluir o serviço", () => {
-    expect(isServiceComplete("site", { site_tipo: "ecommerce", site_recursos: ["pagamento_online"] })).toBe(false);
+    expect(isServiceComplete("site", { site_tipo: "ecommerce", site_estrutura: ["orientacao"], site_recursos: ["pagamento_online"] })).toBe(false);
   });
 });
 

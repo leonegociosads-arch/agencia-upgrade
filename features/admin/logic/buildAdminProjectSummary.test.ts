@@ -6,14 +6,14 @@ describe("buildAdminProjectSummary — TESTE 15 (respostas com labels humanas, n
   it("usa o título humano do serviço, não o id interno", () => {
     const project: ProjectSnapshot = { services: [{ serviceId: "site", answers: { site_tipo: "ecommerce" } }] };
     const summaries = buildAdminProjectSummary(project);
-    expect(summaries[0].title).toBe("Criar um site");
+    expect(summaries[0].title).toBe("Sites e Lojas Virtuais");
     expect(summaries[0].serviceId).toBe("site");
   });
 
   it("cada resposta vem com pergunta e resposta em texto humano, não o valor bruto", () => {
     const project: ProjectSnapshot = { services: [{ serviceId: "site", answers: { site_tipo: "ecommerce" } }] };
     const [summary] = buildAdminProjectSummary(project);
-    const item = summary.items.find((i) => i.question === "Que tipo de site você precisa?");
+    const item = summary.items.find((i) => i.question === "Do que você precisa?");
     expect(item?.answer).toBe("Loja Virtual / E-commerce");
     expect(item?.answer).not.toBe("ecommerce");
   });

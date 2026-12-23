@@ -1,4 +1,5 @@
 import { getNextQuestion } from "../logic/flow";
+import { getRecommendationRule } from "../logic/recommendations";
 import { invalidateDependentAnswers } from "../logic/invalidateDependentAnswers";
 import { validateServiceDraft } from "../logic/validateServiceDraft";
 import { cloneAnswers } from "../utils/cloneAnswers";
@@ -13,6 +14,8 @@ export type BuilderAction =
   | { type: "SAVE_SERVICE_DRAFT" }
   | { type: "CANCEL_SERVICE_DRAFT" }
   | { type: "REMOVE_SERVICE"; serviceId: ServiceId }
+  | { type: "ACCEPT_RECOMMENDATION"; ruleId: string }
+  | { type: "DISMISS_RECOMMENDATION"; ruleId: string }
   | { type: "GO_TO_ENTRY" }
   | { type: "FINALIZE_PROJECT" }
   | { type: "CONTINUE_TO_CONTACT" }
@@ -38,6 +41,8 @@ export const initialBuilderState: BuilderState = {
   draftHistory: [],
   confirmedServices: {},
   returnStep: "choosing_service",
+  acceptedRecommendations: [],
+  dismissedRecommendations: [],
   error: null,
 };
 
@@ -78,6 +83,28 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
         error: null,
       };
     }
+
+    case "ACCEPT_RECOMMENDATION": {
+      // Aceitar = o mesmo que a pessoa escolher aquele serviço: abre as perguntas, nunca adiciona
+      // nada pronto ao projeto. Se já estiver no projeto (clique repetido), não faz nada.
+      const rule = getRecommendationRule(action.ruleId);
+      if (!rule || state.confirmedServices[rule.target]) return state;
+      return {
+        ...state,
+        step: "configuring",
+        activeService: rule.target,
+        editingService: null,
+        serviceDraft: {},
+        draftHistory: [],
+        returnStep: "choosing_service",
+        acceptedRecommendations: [...state.acceptedRecommendations.filter((id) => id !== rule.id), rule.id],
+        error: null,
+      };
+    }
+
+    case "DISMISS_RECOMMENDATION":
+      if (state.dismissedRecommendations.includes(action.ruleId)) return state;
+      return { ...state, dismissedRecommendations: [...state.dismissedRecommendations, action.ruleId] };
 
     case "UPDATE_DRAFT_ANSWER": {
       if (!state.activeService) return state;

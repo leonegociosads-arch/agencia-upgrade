@@ -30,7 +30,7 @@ test("Seção 86 — prefers-reduced-motion: o fluxo inteiro do Builder continua
   await completeSiteQuickly(page);
   await continueFromServiceComplete(page);
   await openMyUpgrade(page);
-  await expect(myUpgradeText(page, "Criar um site")).toBeVisible();
+  await expect(myUpgradeText(page, "Criar ou melhorar meu site")).toBeVisible();
 });
 
 test("Seção 90/91 — fluxo principal do Builder é navegável só com teclado (Tab + Enter)", async ({ page }) => {
@@ -38,11 +38,11 @@ test("Seção 90/91 — fluxo principal do Builder é navegável só com teclado
   await dismissConsentBanner(page);
 
   // Tab até o primeiro card de serviço e ativa com Enter — sem nenhum clique de mouse.
-  const firstCard = page.getByRole("button", { name: /^Criar um site/ });
+  const firstCard = page.getByRole("button", { name: /^Criar ou melhorar meu site/ });
   await firstCard.focus();
   await expect(firstCard).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Que tipo de site você precisa?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Do que você precisa?" })).toBeVisible();
 
   const option = page.getByRole("button", { name: /^Ainda não sei/ });
   await option.focus();
@@ -73,7 +73,7 @@ test("Seção 93 — Esc fecha o diálogo de remoção de serviço (equivalente 
   await completeSiteQuickly(page);
   await continueFromServiceComplete(page);
   await openMyUpgrade(page);
-  await page.getByRole("button", { name: "Remover Criar um site" }).click();
+  await page.getByRole("button", { name: "Remover Criar ou melhorar meu site" }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog")).toHaveCount(0);

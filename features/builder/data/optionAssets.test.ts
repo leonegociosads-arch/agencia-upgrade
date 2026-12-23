@@ -6,9 +6,10 @@ import type { BuilderAnswers, Question, ServiceId } from "../types";
 
 /**
  * Contextos que fazem uma pergunta de opções DINÂMICAS resolver cada um dos seus ramos.
- * Hoje só `site_recursos` muda de opções conforme a resposta anterior.
+ * `site_tipo` só mostra "Plataforma / Sistema" quando ela já é a resposta guardada (fluxo 1).
  */
 const BRANCH_CONTEXTS: Record<string, BuilderAnswers[]> = {
+  site_tipo: [{ site_tipo: "sistema_plataforma" }],
   site_recursos: [
     { site_tipo: "landing_page" },
     { site_tipo: "site_institucional" },
@@ -41,13 +42,20 @@ function resolveOptions(question: Question, answers: BuilderAnswers) {
   return typeof question.options === "function" ? question.options(answers) : question.options;
 }
 
-describe("optionAssets — arte de cada opção do Builder", () => {
-  it("toda opção de toda pergunta alcançável tem um asset correspondente", () => {
+/**
+ * Fluxo 2.0: os cards de opção são desenhados em código e nenhuma destas artes é exibida. O mapa fica no
+ * repositório (versão anterior recuperável) e continua coerente: cobre as opções que já existiam no fluxo 1.
+ */
+const SEM_ARTE_ANTIGA =
+  /^(sistemas_|automacao_|site_estrutura|site_reforma)|:(catalogo_cardapio|reformulacao|controle_pedidos_producao)$/;
+
+describe("optionAssets — arte de cada opção do fluxo 1", () => {
+  it("toda opção que já existia no fluxo 1 tem um asset correspondente", () => {
     const faltando: string[] = [];
 
     for (const { question, answers } of allReachableQuestions()) {
       for (const option of resolveOptions(question, answers)) {
-        if (!getOptionAsset(question, option.id)) {
+        if (!getOptionAsset(question, option.id) && !SEM_ARTE_ANTIGA.test(`${question.id}:${option.id}`)) {
           faltando.push(`${question.id} (${question.type}) -> ${option.id}`);
         }
       }

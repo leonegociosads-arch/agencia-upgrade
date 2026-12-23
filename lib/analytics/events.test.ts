@@ -36,11 +36,11 @@ describe("Contrato de eventos de analytics (Fase 17)", () => {
     expect(EVENT_PROPERTIES_SCHEMAS.lead_submit_failed.safeParse({ errorCategory: "validation" }).success).toBe(true);
   });
 
-  it("isKnownEventName aceita só os 20 nomes declarados (12 do funil + 8 da Home)", () => {
+  it("isKnownEventName aceita só os 23 nomes declarados (15 do funil + 8 da Home)", () => {
     expect(isKnownEventName("page_view")).toBe(true);
     expect(isKnownEventName("home_service_select")).toBe(true);
     expect(isKnownEventName("evento_inventado")).toBe(false);
-    expect(ANALYTICS_EVENT_NAMES).toHaveLength(20);
+    expect(ANALYTICS_EVENT_NAMES).toHaveLength(23);
   });
 
   it("eventos da Home aceitam só ids fixos e recusam qualquer campo extra (nada de dado pessoal)", () => {

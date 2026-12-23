@@ -21,6 +21,8 @@ function baseBuilder(overrides: Partial<RestorableBuilderState> = {}): Restorabl
     draftHistory: [],
     confirmedServices: {},
     returnStep: "choosing_service",
+    acceptedRecommendations: [],
+    dismissedRecommendations: [],
     ...overrides,
   };
 }
@@ -245,5 +247,29 @@ describe("localStorage indisponível", () => {
     } finally {
       Storage.prototype.setItem = original;
     }
+  });
+});
+
+describe("sessão gravada antes da 2.0 (sem os campos novos)", () => {
+  it("continua abrindo, com 'Plataforma / Sistema' intacta e as listas novas vazias", () => {
+    const builder: Record<string, unknown> = {
+      ...baseBuilder({
+        confirmedServices: {
+          site: item("site", { site_tipo: "sistema_plataforma", site_recursos: ["painel_dashboard"], site_situacao: "criar_do_zero" }),
+        },
+      }),
+    };
+    delete builder.acceptedRecommendations;
+    delete builder.dismissedRecommendations;
+    localStorage.setItem(
+      BUILDER_SESSION_STORAGE_KEY,
+      JSON.stringify({ version: BUILDER_SESSION_VERSION, sessionId: "v1", updatedAt: new Date().toISOString(), builder, lead: { leadDraft: emptyLead } }),
+    );
+    const result = loadBuilderSession();
+    expect(result.status).toBe("ok");
+    if (result.status !== "ok") return;
+    expect(result.session.builder.confirmedServices.site?.answers.site_tipo).toBe("sistema_plataforma");
+    expect(result.session.builder.acceptedRecommendations).toEqual([]);
+    expect(result.session.builder.dismissedRecommendations).toEqual([]);
   });
 });

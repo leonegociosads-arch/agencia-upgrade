@@ -115,6 +115,44 @@
   margin-top: 28px;
 }
 
+.narrative {
+  margin-top: 22px;
+  padding: 18px 20px;
+  border-left: 4px solid #2db958;
+  border-radius: 0 12px 12px 0;
+  background: #eef2f3;
+  font-family: var(--ds-font-body);
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #1f2a33;
+}
+
+.narrative p {
+  margin: 8px 0 0;
+  max-width: 68ch;
+}
+
+.narrativeTitle {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #000;
+}
+
+.narrative .narrativeClosing {
+  margin-top: 12px;
+  font-size: 0.92rem;
+  color: #46525d;
+}
+
+.recommendations {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
 .actions {
   display: flex;
   flex-direction: column;

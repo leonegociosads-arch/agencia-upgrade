@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
 import gsap from "gsap";
+import { toggleMultiOption } from "../../logic/toggleMultiOption";
 import { validateAnswer } from "../../logic/validateAnswer";
 import { isRepeatedClick } from "../../logic/repeatedClick";
 import type { QuestionProgress } from "../../logic/getProgress";
@@ -13,6 +14,7 @@ import { useSceneNavigation } from "@/features/design-system/motion/SceneTransit
 import { useReducedMotion } from "@/features/design-system/motion/useReducedMotion";
 import { useSceneCutscene } from "@/features/design-system/motion/SceneCutscene";
 import { useEnabledPulse } from "@/features/design-system/motion/useEnabledPulse";
+import ServiceIcon from "@/features/design-system/components/ServiceIcon";
 import { cx } from "@/features/design-system/utils/cx";
 import {
   SHOWCASE_LAB_ACCENTS,
@@ -134,7 +136,7 @@ export default function ShowcaseQuestionPanel({
     if (leavingRef.current) return;
     playSound("card_select");
     if (isMulti) {
-      setSelected((prev) => (prev.includes(optionId) ? prev.filter((id) => id !== optionId) : [...prev, optionId]));
+      setSelected((prev) => toggleMultiOption(options, prev, optionId));
     } else {
       setSelected([optionId]);
     }
@@ -164,7 +166,7 @@ export default function ShowcaseQuestionPanel({
 
   return (
     <div
-      className={cx(styles.root, isLab && styles.lab, labVariant === "blue" && styles.labBlue)}
+      className={cx(styles.root, isLab && styles.lab, labVariant === "blue" && styles.labBlue, labVariant === "orange" && styles.labOrange, labVariant === "pink" && styles.labPink)}
       data-leaving={leaving || undefined}
       style={{ "--showcase-accent": accent } as CSSProperties}
     >
@@ -202,7 +204,7 @@ export default function ShowcaseQuestionPanel({
                 </span>
                 <span className={styles.tab}>
                   <span className={styles.tabIcon}>
-                    <GlobeIcon />
+                    <ServiceIcon serviceId={serviceId} />
                   </span>
                   <span className={styles.tabLabel}>{theme.tag}</span>
                 </span>
@@ -290,16 +292,6 @@ export default function ShowcaseQuestionPanel({
         </div>
       </div>
     </div>
-  );
-}
-
-function GlobeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3Z" />
-      <path d="M4.6 7.5h14.8M4.6 16.5h14.8" />
-    </svg>
   );
 }
 

@@ -4,6 +4,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } 
 import Image from "next/image";
 import gsap from "gsap";
 import { canFinalizeProject, useBuilder } from "../state/BuilderContext";
+import { NARRATIVE_CLOSING } from "../data/narrative";
+import { buildProjectNarrative } from "../logic/buildProjectNarrative";
+import { getRecommendations } from "../logic/recommendations";
 import { buildProjectSummary } from "../logic/buildProjectSummary";
 import { isRepeatedClick } from "../logic/repeatedClick";
 import { SERVICE_IDS } from "../data/services";
@@ -13,6 +16,7 @@ import { useEnabledPulse } from "@/features/design-system/motion/useEnabledPulse
 import { useReducedMotion } from "@/features/design-system/motion/useReducedMotion";
 import { cx } from "@/features/design-system/utils/cx";
 import ProjectReviewService, { SUMMARY_TITLES } from "./ProjectReviewService";
+import RecommendationCard from "./RecommendationCard";
 import RemoveServiceDialog from "./RemoveServiceDialog";
 import EmptyUpgradeState from "./EmptyUpgradeState";
 import type { ServiceId } from "../types";
@@ -30,7 +34,7 @@ import styles from "./ProjectReview.module.css";
  *   respostas preenchidas e, ao salvar ou cancelar, volta para cá. `confirmedServices` é um objeto
  *   por categoria, então editar sempre substitui o item existente — nunca duplica.
  * - "+ Adicionar outro serviço" → `goToEntry()`: volta à escolha de categoria sem apagar nada
- *   (nunca o "Começar de novo"). Some quando as três categorias já estão no projeto — não existe
+ *   (nunca o "Começar de novo"). Some quando os cinco serviços já estão no projeto — não existe
  *   botão que leve a uma escolha vazia.
  * - "Quero receber um retorno" → `continueToContact()`: o formulário de contato de sempre.
  * - Remover (lixeira) → o mesmo diálogo de confirmação de antes.
@@ -40,6 +44,8 @@ export default function ProjectReview() {
   const { isTransitioning, markForward, markBackward } = useSceneNavigation();
   const reducedMotion = useReducedMotion();
   const summaries = buildProjectSummary(state.confirmedServices);
+  const narrative = buildProjectNarrative(state.confirmedServices);
+  const recommendations = getRecommendations(state.confirmedServices, { dismissed: state.dismissedRecommendations });
   const [pendingRemoval, setPendingRemoval] = useState<ServiceId | null>(null);
   const canContinue = canFinalizeProject(state) && !isTransitioning;
   const continuePulsing = useEnabledPulse(canContinue);
@@ -151,6 +157,26 @@ export default function ProjectReview() {
                     />
                   ))}
                 </div>
+
+                {narrative.length > 0 && (
+                  <section className={styles.narrative} aria-labelledby={`${titleId}-narrative`} data-testid="project-narrative">
+                    <h3 id={`${titleId}-narrative`} className={styles.narrativeTitle}>
+                      O que entendemos do seu projeto
+                    </h3>
+                    {narrative.map((entry) => (
+                      <p key={entry.serviceId}>{entry.text}</p>
+                    ))}
+                    <p className={styles.narrativeClosing}>{NARRATIVE_CLOSING}</p>
+                  </section>
+                )}
+
+                {recommendations.length > 0 && (
+                  <div className={styles.recommendations}>
+                    {recommendations.map((rule) => (
+                      <RecommendationCard key={rule.id} rule={rule} />
+                    ))}
+                  </div>
+                )}
 
                 <div className={styles.actions}>
                   {canAddAnotherService && (

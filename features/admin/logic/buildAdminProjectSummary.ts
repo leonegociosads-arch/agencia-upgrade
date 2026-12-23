@@ -18,7 +18,9 @@ import type { ProjectSnapshot, ServiceReviewSummary } from "@/features/builder/t
 export function buildAdminProjectSummary(project: ProjectSnapshot): ServiceReviewSummary[] {
   return project.services.map((service) => ({
     serviceId: service.serviceId,
-    title: SERVICES[service.serviceId].label,
-    items: buildServiceSummary(service.serviceId, service.answers),
+    // Serviço que esta versão do site não conhece (lead gravado por outra versão): mostra o id em vez de
+    // derrubar a página inteira.
+    title: SERVICES[service.serviceId]?.name ?? service.serviceId,
+    items: SERVICES[service.serviceId] ? buildServiceSummary(service.serviceId, service.answers) : [],
   }));
 }

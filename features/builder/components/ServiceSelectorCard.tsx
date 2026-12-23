@@ -1,53 +1,15 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
-import Image from "next/image";
+import { useEffect, useId, useRef, type CSSProperties } from "react";
 import gsap from "gsap";
 import Badge from "@/features/design-system/components/Badge";
 import { useFinePointer } from "@/features/design-system/motion/pointerCapability";
 import { useReducedMotion } from "@/features/design-system/motion/useReducedMotion";
 import { cx } from "@/features/design-system/utils/cx";
+import ServiceArt from "@/features/design-system/components/ServiceArt";
+import { SERVICES } from "../data/services";
 import type { ServiceId } from "../types";
 import styles from "./ServiceSelectorCard.module.css";
-
-// Os PNGs fornecidos SÃO o card (briefing, Seção 2/7: "não redesenhar em CSS", "os próprios
-// assets já são os cards") — 1080x1080, com bastante margem transparente ao redor da peça real.
-// `object-fit: contain` no CSS preserva a proporção integralmente (nunca corta/estica).
-const CARD_IMAGE: Record<ServiceId, string> = {
-  site: "/builder/service-select/card-site.png",
-  trafego: "/builder/service-select/card-trafego.png",
-  design: "/builder/service-select/card-design.png",
-};
-
-// Achado ao medir os 3 PNGs (`sharp` `.trim()`, script descartável): a peça real NÃO está centrada
-// dentro do canvas transparente de 1080x1080 de cada arquivo — Site fica encostado na borda DIREITA
-// (346px de folga à esquerda, 0px à direita), Tráfego e Design encostados na ESQUERDA (12px/50px de
-// folga à esquerda, ~390/347px à direita). Com os 3 boxes do grid perfeitamente iguais (pedido do
-// usuário), isso sozinho já fazia a distância visual SITE↔TRÁFEGO parecer bem menor que TRÁFEGO↔
-// DESIGN, mesmo com os boxes matematicamente simétricos — o desequilíbrio estava dentro da própria
-// arte, não no layout. Corrigido recentrando cada imagem dentro de uma máscara com overflow:hidden
-// (`--card-content-offset`, aplicado como `translateX` em `ServiceSelectorCard.module.css`) — desloca
-// só QUAL PARTE do canvas fica visível, nunca redesenha/recorta a peça real (a folga que sobra é toda
-// transparente dos dois lados, a peça inteira permanece 100% visível, só deixa de ficar espremida
-// contra uma borda).
-const CONTENT_OFFSET_PERCENT: Record<ServiceId, number> = {
-  site: -16,
-  trafego: 17.5,
-  design: 13.5,
-};
-
-// Mesma medição (`sharp .trim()`) usada para o recentro acima, agora convertida em retângulo de
-// conteúdo REAL (0-1, já considerando o `translateX` de recentragem) — usada só para o hover/tilt
-// (pedido do usuário: "só fique selecionado quando o mouse realmente estiver em cima dele"). O botão
-// inteiro continua clicável/focável no quadrado cheio (não mudou — "cartão inteiro clicável" segue
-// valendo para clique/teclado); isto aqui restringe apenas QUANDO o efeito visual de hover (escala,
-// elevação, tilt, destacar/apagar os outros) liga, para não acender ao passar pela margem
-// transparente do PNG ao redor da peça.
-const CONTENT_BOUNDS: Record<ServiceId, { left: number; right: number; top: number; bottom: number }> = {
-  site: { left: 0.16, right: 0.84, top: 0.065, bottom: 0.886 },
-  trafego: { left: 0.186, right: 0.812, top: 0.085, bottom: 0.904 },
-  design: { left: 0.181, right: 0.814, top: 0.083, bottom: 0.906 },
-};
 
 // Composição orgânica (Seção 8) + flutuação dessincronizada (Seção 9) — valores de referência do
 // próprio briefing, um objeto por serviço para nunca precisar de lógica condicional espalhada. No
@@ -60,9 +22,11 @@ const CONTENT_BOUNDS: Record<ServiceId, { left: number; right: number; top: numb
 // amplitude/rotação ~35-40% maiores, mantendo a proporção diferente entre os três cards (o que
 // evita sincronismo continua sendo a duração diferente entre eles).
 const FLOAT_CONFIG: Record<ServiceId, { baseRotate: number; floatY: number; floatRot: number; duration: number; delay: number }> = {
-  site: { baseRotate: -2, floatY: -11, floatRot: 0.7, duration: 3.3, delay: 0 },
+  site: { baseRotate: -1.4, floatY: -11, floatRot: 0.7, duration: 3.3, delay: 0 },
   trafego: { baseRotate: 0, floatY: -15, floatRot: 0.5, duration: 3.7, delay: -1.8 },
-  design: { baseRotate: 2, floatY: -10, floatRot: 0.85, duration: 3.0, delay: -3.4 },
+  design: { baseRotate: 0.6, floatY: -10, floatRot: 0.7, duration: 3.0, delay: -3.4 },
+  sistemas: { baseRotate: 0, floatY: -13, floatRot: -0.5, duration: 3.5, delay: -0.9 },
+  automacao: { baseRotate: 1.4, floatY: -11, floatRot: 0.7, duration: 3.2, delay: -2.6 },
 };
 
 interface ServiceSelectorCardProps {
@@ -76,23 +40,28 @@ interface ServiceSelectorCardProps {
   dimmed: boolean;
   onHoverChange: (hovered: boolean) => void;
   onSelect: () => void;
-  /** Carta que aparece no CENTRO do carrossel do celular ao abrir (Tráfego): é o maior conteúdo da
-   * tela, então baixa com prioridade alta (antes vinha "preguiçosa" e atrasava ~1,5 s). */
-  highPriority?: boolean;
+  /** Posição na fileira (0–4), mostrada como "01"… */
+  index: number;
+  /** Cartas laterais do carrossel do celular: só decoração tocável; quem usa teclado ou leitor de tela
+   * chega nelas pelos botões de navegação. */
+  offstage?: boolean;
 }
 
 /**
- * Card único da tela "Escolha o seu Upgrade" (WF-03, Seção 7-11 do briefing). A imagem fornecida é
- * só apresentação visual — toda a interação (clique, teclado, tilt, hover) vive nesta camada React
- * por cima/ao redor dela (Seção 19: "imagem = visual, componente = interação").
+ * Card da tela "Escolha o seu Upgrade". Até a 1.0 era um PNG com texto embutido por serviço; na 2.0 é
+ * desenhado em código, com o mesmo desenho de placa: moldura neon, número, ilustração, nome, descrição
+ * e seta. Texto é texto (nítido, traduzível, lido por leitor de tela) e serviço novo não depende de
+ * arte. Os PNGs antigos seguem em `public/builder/service-select/` (`docs/ASSETS-MANIFEST.md`).
  */
-export default function ServiceSelectorCard({ serviceId, label, configured, disabled, active, dimmed, onHoverChange, onSelect, highPriority = false }: ServiceSelectorCardProps) {
+export default function ServiceSelectorCard({ serviceId, label, configured, disabled, active, dimmed, onHoverChange, onSelect, index, offstage = false }: ServiceSelectorCardProps) {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const floatOuterRef = useRef<HTMLDivElement | null>(null);
   const floatTweenRef = useRef<gsap.core.Tween | null>(null);
   const isFinePointer = useFinePointer();
   const reducedMotion = useReducedMotion();
   const float = FLOAT_CONFIG[serviceId];
+  const service = SERVICES[serviceId];
+  const descriptionId = useId();
 
   // Flutuação ambiente (pedido do usuário: migrar de `@keyframes` CSS para GSAP). Cada card tem seu
   // próprio ritmo — duração e delay diferentes (`FLOAT_CONFIG`) evitam o "os três sobem/descem
@@ -155,10 +124,6 @@ export default function ServiceSelectorCard({ serviceId, label, configured, disa
     const quickRotateY = gsap.quickTo(el, "rotateY", { duration: 0.35, ease: "power2.out" });
     const quickScale = gsap.quickTo(el, "scale", { duration: 0.3, ease: "power2.out" });
     const quickY = gsap.quickTo(el, "y", { duration: 0.3, ease: "power2.out" });
-    const bounds = CONTENT_BOUNDS[serviceId];
-    // O botão continua sendo o quadrado INTEIRO (clique/foco não mudaram) — só o efeito visual de
-    // hover é que passa a ligar/desligar conforme o cursor cruza `bounds` (a peça real do PNG),
-    // rastreado aqui porque native `pointerenter`/`pointerleave` disparam pro quadrado inteiro.
     let insideContent = false;
 
     function activate() {
@@ -181,7 +146,7 @@ export default function ServiceSelectorCard({ serviceId, label, configured, disa
       const rect = el!.getBoundingClientRect();
       const fracX = (event.clientX - rect.left) / rect.width;
       const fracY = (event.clientY - rect.top) / rect.height;
-      const withinContent = fracX >= bounds.left && fracX <= bounds.right && fracY >= bounds.top && fracY <= bounds.bottom;
+      const withinContent = fracX >= 0 && fracX <= 1 && fracY >= 0 && fracY <= 1;
 
       if (withinContent && !insideContent) activate();
       else if (!withinContent && insideContent) deactivate();
@@ -194,9 +159,6 @@ export default function ServiceSelectorCard({ serviceId, label, configured, disa
       }
     }
 
-    // Sempre que o cursor sai do quadrado inteiro, desativa (mesmo que `insideContent` já estivesse
-    // falso por ter cruzado a margem transparente antes de sair de verdade) — rede de segurança para
-    // nunca deixar o card "preso" ativo.
     function handleLeave() {
       if (insideContent) deactivate();
     }
@@ -260,34 +222,58 @@ export default function ServiceSelectorCard({ serviceId, label, configured, disa
         // acessibilidade. O selo visual "Configurado" (abaixo) já comunica o estado para quem vê a
         // tela; a diferença de comportamento (editar vs. começar) não muda o CLIQUE em si.
         aria-label={label}
+        aria-describedby={descriptionId}
+        tabIndex={offstage ? -1 : undefined}
+        aria-hidden={offstage || undefined}
+        data-service={serviceId}
         onPointerDown={handlePointerDown}
         onClick={onSelect}
       >
-        <span className={styles.visuallyHidden}>{label}</span>
+        <PlateFrame />
         {configured && (
           <Badge tone="success" className={styles.badge}>
             Configurado
           </Badge>
         )}
-        <div className={styles.imageMask}>
-          <Image
-            src={CARD_IMAGE[serviceId]}
-            alt=""
-            width={1080}
-            height={1080}
-            className={styles.image}
-            style={{ transform: `translateX(${CONTENT_OFFSET_PERCENT[serviceId]}%)` }}
-            // As três cartas estão sempre acima da dobra: nenhuma é "preguiçosa" (Fase 3 da auditoria
-            // de 09/11/2026). "site" continua pré-carregada no <head> (é a primeira da fileira do
-            // computador, a que o servidor desenha); a carta central do carrossel do celular recebe
-            // prioridade alta. Mesmo `sizes` nas duas apresentações = mesmo arquivo, baixado uma vez.
-            {...(serviceId === "site" && !highPriority
-              ? { preload: true }
-              : { loading: "eager" as const, fetchPriority: highPriority ? ("high" as const) : undefined })}
-            sizes="(max-width: 640px) 78vw, 26vw"
-          />
-        </div>
+        <span className={styles.plate}>
+          <span className={styles.plateTop} aria-hidden="true">
+            <span className={styles.number}>{String(index + 1).padStart(2, "0")}</span>
+          </span>
+          <span className={styles.artWrap}>
+            <ServiceArt serviceId={serviceId} className={styles.art} />
+          </span>
+          <span className={styles.name}>{service.name}</span>
+          <span id={descriptionId} className={styles.description}>
+            {service.shortDescription}
+          </span>
+          <span className={styles.plateFoot}>
+            <span className={styles.call}>{label}</span>
+            <span className={styles.go} aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </span>
+          </span>
+        </span>
       </button>
     </div>
+  );
+}
+
+/** Moldura da placa (recortes e brilho), no desenho dos cards originais. Estica com o card. */
+function PlateFrame() {
+  return (
+    <svg className={styles.frame} viewBox="0 0 240 340" preserveAspectRatio="none" aria-hidden="true">
+      <path
+        className={styles.frameOuter}
+        d="M20 3H132l8 8h20l8-8h52a17 17 0 0 1 17 17v300a17 17 0 0 1-17 17H20A17 17 0 0 1 3 320V20A17 17 0 0 1 20 3Z"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        className={styles.frameInner}
+        d="M22 11H128l9 9h26l9-9h46a11 11 0 0 1 11 11v82l-7 8v44l7 8v144a11 11 0 0 1-11 11H22a11 11 0 0 1-11-11V214l7-8v-44l-7-8V22A11 11 0 0 1 22 11Z"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }

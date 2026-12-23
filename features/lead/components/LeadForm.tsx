@@ -124,7 +124,7 @@ export default function LeadForm() {
     persistDraft();
     startSubmitLead();
 
-    const snapshot = buildProjectSnapshot(state.confirmedServices);
+    const snapshot = buildProjectSnapshot(state.confirmedServices, state.acceptedRecommendations);
     const payload = buildLeadPayload(contact, snapshot, idempotencyKey);
     const serviceCount = Object.keys(state.confirmedServices).length;
 

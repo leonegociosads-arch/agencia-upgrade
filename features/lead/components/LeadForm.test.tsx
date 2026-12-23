@@ -108,7 +108,7 @@ describe("LeadForm — integração (Etapa 12)", () => {
     expect(await screen.findByText("Recebemos seu projeto.")).toBeTruthy();
     expect(screen.getByText("Obrigado, João!")).toBeTruthy();
     // Os serviços aparecem pelo nome da categoria (o mesmo do Resumo), não pela chamada da escolha.
-    expect(screen.getByText("Site")).toBeTruthy();
+    expect(screen.getByText("Sites e Lojas Virtuais")).toBeTruthy();
   });
 
   it("duplo clique durante o envio não dispara um segundo submit (botão travado em 'Enviando...')", async () => {
@@ -163,7 +163,7 @@ describe("LeadForm — integração (Etapa 12)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     expect(screen.getByRole("heading", { name: "Seu Upgrade está quase pronto!" })).toBeTruthy();
-    expect(within(screen.getByRole("heading", { name: "Site" }).closest("article")!).getByText("Site")).toBeTruthy();
+    expect(within(screen.getByRole("heading", { name: "Sites e Lojas Virtuais" }).closest("article")!).getByText("Sites e Lojas Virtuais")).toBeTruthy();
   });
 
   it("TESTE 9 (Fase 13) — submitLead é chamado com o payload contendo idempotencyKey estável", async () => {

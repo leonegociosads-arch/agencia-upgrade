@@ -77,6 +77,9 @@ const persistedBuilderSessionSchema = z.object({
     draftHistory: z.array(z.string()),
     confirmedServices: z.record(z.string(), upgradeItemSchema),
     returnStep: z.string(),
+    // Upgrade 2.0: ausentes nas sessões salvas antes — viram lista vazia (a versão continua 1).
+    acceptedRecommendations: z.array(z.string()).default([]),
+    dismissedRecommendations: z.array(z.string()).default([]),
   }),
   lead: z.object({
     leadDraft: leadDraftSchema,
@@ -168,7 +171,17 @@ export function sanitizeRestoredSession(session: PersistedBuilderSession): Sanit
 
   return {
     sessionId: session.sessionId,
-    builder: { step, activeService, editingService, serviceDraft, draftHistory, confirmedServices, returnStep },
+    builder: {
+      step,
+      activeService,
+      editingService,
+      serviceDraft,
+      draftHistory,
+      confirmedServices,
+      returnStep,
+      acceptedRecommendations: b.acceptedRecommendations,
+      dismissedRecommendations: b.dismissedRecommendations,
+    },
     leadDraft: session.lead.leadDraft,
   };
 }
@@ -240,6 +253,8 @@ export function saveBuilderSession(input: SaveBuilderSessionInput): void {
       draftHistory: input.builder.draftHistory,
       confirmedServices: input.builder.confirmedServices as PersistedBuilderSession["builder"]["confirmedServices"],
       returnStep: input.builder.returnStep,
+      acceptedRecommendations: input.builder.acceptedRecommendations,
+      dismissedRecommendations: input.builder.dismissedRecommendations,
     },
     lead: { leadDraft: input.leadDraft },
   };

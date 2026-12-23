@@ -59,7 +59,7 @@ export async function answerShowcaseSingleChoice(page: Page, optionLabel: string
 /** Completa o mini-fluxo de "Sites e Desenvolvimento" pelo caminho mais curto (site_tipo = "Ainda
  * não sei" pula `site_recursos`) — usado quando o teste não precisa do fluxo completo. */
 export async function completeSiteQuickly(page: Page) {
-  await selectService(page, "Criar um site");
+  await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Ainda não sei");
   await answerSingleChoice(page, "Vou criar do zero");
 }
@@ -70,7 +70,7 @@ export async function completeSiteQuickly(page: Page) {
  * produtos" citado no briefing — não existe um campo numérico de "quantidade", mas o mesmo
  * princípio de "resposta dependente que muda com o tipo escolhido" se aplica igual). */
 export async function completeSiteAsEcommerce(page: Page) {
-  await selectService(page, "Criar um site");
+  await selectService(page, "Criar ou melhorar meu site");
   await answerSingleChoice(page, "Loja Virtual / E-commerce");
   await answerMultiChoice(page, ["Catálogo e pedidos", "Pagamento online"]);
   await answerSingleChoice(page, "Vou criar do zero");
@@ -85,7 +85,7 @@ export async function completeTrafego(page: Page) {
 }
 
 export async function completeDesign(page: Page) {
-  await selectService(page, "Fortalecer minha marca e conteúdo");
+  await selectService(page, "Fortalecer minha marca");
   await answerSingleChoice(page, "Identidade Visual");
   await answerShowcaseSingleChoice(page, "Ainda não tenho identidade");
   await answerSingleChoice(page, "Identidade essencial");

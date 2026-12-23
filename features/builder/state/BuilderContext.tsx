@@ -27,6 +27,9 @@ interface BuilderContextValue {
   saveServiceDraft: () => void;
   cancelServiceDraft: () => void;
   removeService: (serviceId: ServiceId) => void;
+  /** Abre as perguntas do serviço sugerido e registra o aceite (vai no lead). */
+  acceptRecommendation: (ruleId: string) => void;
+  dismissRecommendation: (ruleId: string) => void;
   goToEntry: () => void;
   finalizeProject: () => void;
   continueToContact: () => void;
@@ -82,6 +85,8 @@ export function BuilderProvider({ children, initialState = initialBuilderState }
       saveServiceDraft: () => dispatch({ type: "SAVE_SERVICE_DRAFT" }),
       cancelServiceDraft: () => dispatch({ type: "CANCEL_SERVICE_DRAFT" }),
       removeService: (serviceId) => dispatch({ type: "REMOVE_SERVICE", serviceId }),
+      acceptRecommendation: (ruleId) => dispatch({ type: "ACCEPT_RECOMMENDATION", ruleId }),
+      dismissRecommendation: (ruleId) => dispatch({ type: "DISMISS_RECOMMENDATION", ruleId }),
       goToEntry: () => dispatch({ type: "GO_TO_ENTRY" }),
       finalizeProject: () => dispatch({ type: "FINALIZE_PROJECT" }),
       continueToContact: () => dispatch({ type: "CONTINUE_TO_CONTACT" }),

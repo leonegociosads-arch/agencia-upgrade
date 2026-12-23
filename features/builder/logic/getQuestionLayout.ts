@@ -19,27 +19,30 @@ interface SpecialLayoutRule {
    * o layout normal. A "etapa geral" que o usuário vê é este número + 1 (a etapa 1 é a escolha do
    * caminho).
    */
-  atQuestionNumber: number;
+  atQuestionNumber: number | "any";
 }
 
 /**
  * Única fonte da decisão de layout especial. Para aplicar a cena em outra pergunta, basta
  * acrescentar o id aqui — nenhum componente precisa mudar.
  *
- * - Site, etapa 3 → `site_recursos` (sempre a 2ª pergunta quando visível; no ramo "Ainda não sei"
- *   ela nem aparece, e a etapa 3 desse ramo continua normal).
+ * - Site → `site_recursos` (3ª pergunta, depois da estrutura ou da reforma; não aparece no ramo
+ *   "Ainda não sei").
+ * - Sistemas → `sistemas_controle_atual` · Automação → `automacao_ajuda`: escolhas únicas e curtas.
  * - Tráfego Pago, etapa 4 → `trafego_experiencia` (fluxo fixo de 4 perguntas, sem ramificação).
  * - Design e Social Media, etapa 3 → a 2ª pergunta depende do serviço escolhido na 1ª, então a
  *   regra lista a primeira pergunta de cada sub-fluxo, sempre travada na posição 2.
  */
 export const SPECIAL_QUESTION_LAYOUTS: Readonly<Record<string, SpecialLayoutRule>> = {
-  site_recursos: { layout: "browser-panel", atQuestionNumber: 2 },
+  site_recursos: { layout: "browser-panel", atQuestionNumber: 3 },
   trafego_experiencia: { layout: "browser-panel", atQuestionNumber: 3 },
   identidade_situacao: { layout: "browser-panel", atQuestionNumber: 2 },
   design_formato: { layout: "browser-panel", atQuestionNumber: 2 },
   social_necessidade: { layout: "browser-panel", atQuestionNumber: 2 },
   criativos_formato: { layout: "browser-panel", atQuestionNumber: 2 },
   video_material: { layout: "browser-panel", atQuestionNumber: 2 },
+  sistemas_controle_atual: { layout: "browser-panel", atQuestionNumber: 2 },
+  automacao_ajuda: { layout: "browser-panel", atQuestionNumber: "any" },
 };
 
 /**
@@ -68,5 +71,6 @@ export function getQuestionNumber(question: Question, answers: BuilderAnswers): 
 export function getQuestionLayout(question: Question, answers: BuilderAnswers): QuestionLayout {
   const rule = SPECIAL_QUESTION_LAYOUTS[question.id];
   if (!rule) return "default";
+  if (rule.atQuestionNumber === "any") return rule.layout;
   return getQuestionNumber(question, answers) === rule.atQuestionNumber ? rule.layout : "default";
 }

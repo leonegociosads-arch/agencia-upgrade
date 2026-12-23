@@ -4,6 +4,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } 
 import Image from "next/image";
 import gsap from "gsap";
 import { useBuilder } from "../../state/BuilderContext";
+import { SERVICES } from "../../data/services";
+import { getRecommendations } from "../../logic/recommendations";
+import RecommendationCard from "../RecommendationCard";
 import { isRepeatedClick } from "../../logic/repeatedClick";
 import { SHOWCASE_THEMES } from "../special/showcaseQuestionTheme";
 import { useSceneNavigation } from "@/features/design-system/motion/SceneTransition";
@@ -28,8 +31,8 @@ const ENTRY_EASE = "power3.out";
 const ENTRY_DELAY = 0.08;
 
 /**
- * Tela "Serviço adicionado" (WF-05), exibida ao concluir um serviço NOVO de qualquer caminho (Site,
- * Tráfego Pago, Design e Social Media) — um único componente para os três. Não salva nada: o
+ * Tela "Serviço adicionado" (WF-05), exibida ao concluir um serviço NOVO de qualquer dos
+ * cinco caminhos — um único componente para todos. Não salva nada: o
  * serviço já está em `confirmedServices` quando ela monta. As duas ações usam o que já existia:
  * "Adicionar outro serviço" = `goToEntry()` (volta à escolha de categoria, mantendo tudo o que já
  * foi configurado — nunca o "Começar de novo"); "Finalizar meu projeto" (o CTA principal) =
@@ -39,7 +42,7 @@ const ENTRY_DELAY = 0.08;
  * movimento é o card atravessando a tela desde FORA da viewport, pela esquerda.
  */
 export default function ServiceCompleteScene({ serviceId }: ServiceCompleteSceneProps) {
-  const { goToEntry, finalizeProject } = useBuilder();
+  const { state, goToEntry, finalizeProject } = useBuilder();
   const { isTransitioning, markForward } = useSceneNavigation();
   const reducedMotion = useReducedMotion();
   const cardRef = useRef<HTMLElement | null>(null);
@@ -47,6 +50,12 @@ export default function ServiceCompleteScene({ serviceId }: ServiceCompleteScene
   const [leaving, setLeaving] = useState(false);
   const titleId = useId();
   const tag = SHOWCASE_THEMES[serviceId].tag;
+  // No máximo UMA sugestão aqui (as demais, se houver, aparecem no resumo).
+  const [recommendation] = getRecommendations(state.confirmedServices, {
+    dismissed: state.dismissedRecommendations,
+    from: serviceId,
+    limit: 1,
+  });
 
   useEffect(() => {
     // Toca ao CHEGAR nesta cena (o momento real da conclusão) — mesmo som de antes.
@@ -122,7 +131,7 @@ export default function ServiceCompleteScene({ serviceId }: ServiceCompleteScene
           <h2 id={titleId} className={styles.title}>
             Serviço <span className={styles.titleBreak}>adicionado!</span>
           </h2>
-          <p className={styles.subtitle}>Seu serviço de {tag} foi configurado com sucesso.</p>
+          <p className={styles.subtitle}>{SERVICES[serviceId].name} já está no seu projeto.</p>
 
           <div className={styles.actions}>
             {/* Hierarquia da decisão "Fase 4 - revisão" (`docs/DECISIONS.md`): concluir é o principal,
@@ -138,6 +147,12 @@ export default function ServiceCompleteScene({ serviceId }: ServiceCompleteScene
               Adicionar outro serviço
             </button>
           </div>
+
+          {recommendation && (
+            <div className={styles.recommendation}>
+              <RecommendationCard rule={recommendation} disabled={locked} />
+            </div>
+          )}
         </div>
       </section>
     </div>

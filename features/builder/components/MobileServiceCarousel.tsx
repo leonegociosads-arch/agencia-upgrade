@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import gsap from "gsap";
 import ServiceSelectorCard from "./ServiceSelectorCard";
-import { SERVICE_IDS } from "../data/services";
+import ServiceIcon from "@/features/design-system/components/ServiceIcon";
+import { SERVICE_IDS, SERVICES } from "../data/services";
 import { useReducedMotion } from "@/features/design-system/motion/useReducedMotion";
-import { cx } from "@/features/design-system/utils/cx";
 import type { ServiceId } from "../types";
 import styles from "./MobileServiceCarousel.module.css";
 
@@ -28,45 +28,32 @@ interface MobileServiceCarouselProps {
 
 function noop() {}
 
-/** Carta que abre no centro do carrossel (Tráfego Pago). */
-const INITIAL_ACTIVE_INDEX = 1;
+/** Carta que abre no centro: a primeira, na mesma ordem dos botões de navegação. */
+const INITIAL_ACTIVE_INDEX = 0;
 
 /**
- * Posição/escala/profundidade de um card em função do seu ângulo (radianos) num "orbit" de 3
- * posições — pedido do usuário: "os três cards estão orbitando/trocando de posição, como um seletor
- * de personagens". Modelo contínuo (seno/cosseno) em vez de 3 estados discretos (centro/esquerda/
- * direita) de propósito: durante o arraste, o card que está indo de um lado pro outro precisa
- * atravessar o "atrás do centro" sem nenhum salto/teleporte — com seno/cosseno isso é automático
- * (em 180°, `sin=0` então o card fica exatamente atrás do card da frente, e some por trás dele
- * naturalmente, sem precisar de nenhum caso especial).
- *
- * `front` usa uma curva (`Math.pow(..., 0.35)`) em vez de um mapeamento linear do cosseno — sem ela,
- * o valor de repouso a ±120° (onde os cards laterais realmente ficam parados) sairia bem mais baixo
- * do que os ~0.78–0.85 de escala / ~0.60–0.75 de opacidade pedidos; a curva "puxa" esse ponto médio
- * pra cima mantendo os extremos (0 nas costas, 1 na frente) exatos.
- *
- * Constantes recalibradas (pedido do usuário: "cards muito maiores" + "muito mais atrás do
- * principal") — `xPercent` caiu de 60 pra ~43 (com o card em si bem maior agora, o mesmo
- * deslocamento percentual de antes deixava os laterais abertos demais; 43 foi calculado pra deixar
- * só ~35% de cada lateral (na escala de repouso ~0.83) pra fora do card central, dentro da faixa
- * 30–40% pedida). `SCALE_BACK`/`OPACITY_BACK` (valores nas "costas", ângulo 180°) desceram bastante
- * (0.7→0.55 / não-linear→0.18) e o `rotateY` subiu (11°→18°) só pra reforçar a profundidade — a
- * escala/opacidade de REPOUSO das laterais (±120°) continuam dentro do pedido porque a curva
- * (acima) já achata a maior parte dessa queda antes de chegar no meio do caminho.
+ * Posição, escala e profundidade de um card pelo seu ângulo (radianos) numa órbita de 5 posições
+ * (72° entre vizinhos). Modelo contínuo (seno/cosseno): durante o arraste, o card dá a volta por trás
+ * sem salto. Os vizinhos (±72°) aparecem como pontas nas laterais; os dois de trás (±144°) somem, para
+ * a tela não virar um amontoado de cards.
  */
 function styleForAngle(angle: number) {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const front = Math.pow((cos + 1) / 2, 0.35);
-  const SCALE_BACK = 0.55;
-  const OPACITY_BACK = 0.18;
+  const front = (cos + 1) / 2;
   return {
-    xPercent: sin * 43,
-    scale: SCALE_BACK + front * (1 - SCALE_BACK),
-    opacity: OPACITY_BACK + front * (1 - OPACITY_BACK),
-    rotateY: -sin * 18,
+    xPercent: sin * 58,
+    scale: 0.6 + 0.4 * front,
+    opacity: Math.max(0, Math.min(1, (cos + 0.45) / 1.1)),
+    rotateY: -sin * 20,
     zIndex: Math.round(front * 8) + 2,
   };
+}
+
+/** Distância circular até o card do centro: 0 = centro, 1 = vizinho, 2 = atrás. */
+function ringDistance(index: number, active: number): number {
+  const delta = Math.abs(index - active);
+  return Math.min(delta, SLOT_COUNT - delta);
 }
 
 function angleFor(index: number, center: number) {
@@ -84,7 +71,7 @@ function angleFor(index: number, center: number) {
  * propriedade porque estão em elementos DIFERENTES.
  */
 export default function MobileServiceCarousel({ cards, locked }: MobileServiceCarouselProps) {
-  const [activeIndex, setActiveIndex] = useState(INITIAL_ACTIVE_INDEX); // Tráfego Pago — mesmo card central do briefing
+  const [activeIndex, setActiveIndex] = useState(INITIAL_ACTIVE_INDEX); 
   const reducedMotion = useReducedMotion();
   const wrapperRefs = useRef<Array<HTMLDivElement | null>>([]);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -120,7 +107,7 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
     });
   }
 
-  // Troca de card ativo (seta, swipe completo, ou tocar num card lateral) — sempre animado.
+  // Troca de card ativo (botão, arraste completo ou toque num card lateral) — sempre animado.
   useEffect(() => {
     applyPositions(activeIndex, { animate: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `applyPositions` é recriada a cada render mas só lê refs/estado estáveis; incluí-la quebraria a intenção de "só reagir a activeIndex/reducedMotion".
@@ -141,11 +128,6 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
       timeline.kill();
     };
   }, [reducedMotion]);
-
-  function goTo(delta: 1 | -1) {
-    if (locked) return;
-    setActiveIndex((current) => (current + delta + SLOT_COUNT) % SLOT_COUNT);
-  }
 
   // Tocar no card central seleciona de verdade; tocar num card lateral só o traz pro centro (Seção
   // "CLIQUE NOS CARDS" — "manter a lógica de seleção semelhante a um videogame").
@@ -226,6 +208,7 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
                 wrapperRefs.current[index] = el;
               }}
               className={styles.cardWrapper}
+              data-offstage={ringDistance(index, activeIndex) === 2 || undefined}
             >
               <ServiceSelectorCard
                 serviceId={card.serviceId}
@@ -236,26 +219,33 @@ export default function MobileServiceCarousel({ cards, locked }: MobileServiceCa
                 dimmed={false}
                 onHoverChange={noop}
                 onSelect={() => handleCardActivate(index)}
-                // A carta que abre no centro (Tráfego, `activeIndex` inicial) é o maior conteúdo da tela.
-                highPriority={index === INITIAL_ACTIVE_INDEX}
+                index={index}
+                offstage={index !== activeIndex}
               />
             </div>
           );
         })}
       </div>
 
-      <div className={styles.indicator}>
-        <button type="button" className={styles.arrowButton} aria-label="Serviço anterior" disabled={locked} onClick={() => goTo(-1)}>
-          ‹
-        </button>
-        <div className={styles.dots} aria-hidden="true">
-          {SERVICE_IDS.map((serviceId, index) => (
-            <span key={serviceId} className={cx(styles.dot, index === activeIndex && styles.dotActive)} />
-          ))}
-        </div>
-        <button type="button" className={styles.arrowButton} aria-label="Próximo serviço" disabled={locked} onClick={() => goTo(1)}>
-          ›
-        </button>
+      {/* Os cinco pilares sempre à vista: tocar num botão traz o card dele para o centro. */}
+      <div className={styles.picker} role="group" aria-label="Serviços">
+        {SERVICE_IDS.map((serviceId, index) => (
+          <button
+            key={serviceId}
+            type="button"
+            className={styles.pickerButton}
+            data-service={serviceId}
+            aria-label={`Ver ${SERVICES[serviceId].name}`}
+            aria-current={index === activeIndex || undefined}
+            disabled={locked}
+            onClick={() => setActiveIndex(index)}
+          >
+            <span className={styles.pickerIcon}>
+              <ServiceIcon serviceId={serviceId} />
+            </span>
+            <span className={styles.pickerLabel}>{SERVICES[serviceId].shortName}</span>
+          </button>
+        ))}
       </div>
     </div>
   );

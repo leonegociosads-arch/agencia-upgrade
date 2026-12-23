@@ -13,7 +13,7 @@ import type { MyUpgrade, ServiceId, ServiceReviewSummary, UpgradeItem } from "..
 export function buildProjectSummary(confirmedServices: MyUpgrade): ServiceReviewSummary[] {
   return (Object.entries(confirmedServices) as [ServiceId, UpgradeItem][]).map(([serviceId, item]) => ({
     serviceId,
-    title: SERVICES[serviceId].label,
+    title: SERVICES[serviceId].name,
     items: buildServiceSummary(serviceId, item.answers),
   }));
 }

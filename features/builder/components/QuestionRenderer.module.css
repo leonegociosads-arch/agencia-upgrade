@@ -121,6 +121,20 @@
   }
 }
 
+/* Listas longas (7+ opções): duas colunas no computador, para a pergunta inteira e o "Continuar"
+ * caberem sem rolagem. */
+@media (min-width: 760px) {
+  .optionsTwoColumns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* A tela inteira alarga junto: título, barra e "Continuar" ficam alinhados com as duas colunas. */
+  .wrapper:has(.optionsTwoColumns) {
+    max-width: 912px;
+  }
+}
+
 /* Marcador do card do laboratório — é por ele que a entrada GSAP da lista encontra os cards. */
 .labOption {
   min-width: 0;
