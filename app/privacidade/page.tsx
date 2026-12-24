@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 /** Data em que este texto foi escrito/revisado pela última vez (Seção 25 do briefing: "última
  * atualização") — nunca uma data automática (`new Date()`), que mudaria a cada build sem o
  * CONTEÚDO ter mudado de verdade (mesma lição já registrada para `app/sitemap.ts` na Fase SEO). */
-const LAST_UPDATED = "16 de setembro de 2026";
+const LAST_UPDATED = "23 de dezembro de 2026";
 
 /**
  * Política de Privacidade real (Fase LGPD) — substitui o placeholder da Etapa 8. Ver
@@ -92,8 +92,8 @@ export default function PrivacidadePage() {
               <Text as="span" weight="semibold">
                 Dados do projeto:
               </Text>{" "}
-              os serviços escolhidos (site, tráfego pago, design) e as respostas dadas nas
-              perguntas do Builder.
+              os serviços escolhidos (site, tráfego pago, design, sistemas e automação) e as respostas
+              dadas nas perguntas do Builder.
             </li>
             <li>
               <Text as="span" weight="semibold">
@@ -204,10 +204,17 @@ export default function PrivacidadePage() {
             </li>
             <li>
               <Text as="span" weight="semibold">
-                Vercel:
+                Hostinger:
               </Text>{" "}
               hospeda o site e processa as requisições técnicas (inclui registros de acesso do
               próprio provedor, não controlados diretamente por nós).
+            </li>
+            <li>
+              <Text as="span" weight="semibold">
+                Resend:
+              </Text>{" "}
+              envia à nossa equipe, por e-mail, o aviso de cada projeto recebido, com os dados de
+              contato e do projeto.
             </li>
             <li>
               <Text as="span" weight="semibold">

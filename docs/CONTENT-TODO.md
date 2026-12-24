@@ -214,7 +214,7 @@ Nada abaixo foi inventado nem publicado vazio. Cada item só entra no site quand
 - **"Quem está por trás"** — não existe nome, foto, bio, cidade ou tempo de mercado no projeto, então nada foi
   publicado. Se quiser: foto real (3:2 no computador, 4:5 no celular) + 2 ou 3 linhas de bio. Lugar natural:
   bloco discreto antes do CTA final da Home.
-- **Privacidade (`/privacidade`) — decisão sua, não alterada:** citar ou não os nomes dos fornecedores e
+- **[RESOLVIDO em 23/12/2026] Privacidade (`/privacidade`):** citar ou não os nomes dos fornecedores e
   corrigir a menção à hospedagem (Vercel × Hostinger). Nesta rodada só entrou uma correção técnica que não
   depende dessa decisão: `/privacidade` e `/projetos` passaram a ter título e descrição próprios ao serem
   compartilhados (antes herdavam os da Home). O texto da página não mudou.
@@ -289,8 +289,9 @@ tela) ou simplesmente não mostra o recurso.
 - **Assistente inteligente:** aparece como possibilidade sujeita a avaliação. Confirmar se quer oferecer.
 - **FAQ:** a Home diz que valor e prazo fazem parte da proposta. Faixa de preço, prazo médio, contratação e manutenção
   só entram com informação sua (seção 4).
-- **Privacidade (`/privacidade`):** o texto cita só "site, tráfego pago, design"; faltam Sistemas e Automação. Também
-  cita a Vercel como hospedagem (pendência da seção 8). Texto legal não alterado sem o seu ok.
+- **[RESOLVIDO em 23/12/2026] Privacidade (`/privacidade`):** com o ok do dono, entraram Sistemas e Automação, Hostinger
+  no lugar da Vercel e o Resend.
+- **Privacidade, "Como exercer seus direitos":** falta um canal público de contato da Upgrade (seção 9).
 
 ### Material
 - Canal de contato (seção 9). Sem ele o site leva só ao Builder.
@@ -307,5 +308,5 @@ tela) ou simplesmente não mostra o recurso.
 ---
 
 ## 12. Aviso por e-mail (Resend)
-- Verificar o domínio, rodar a migração e cadastrar as três variáveis (`docs/EMAIL-NOTIFICATIONS.md`).
-- **Privacidade (`/privacidade`):** avaliar citar o Resend entre os fornecedores. Texto legal não alterado sem o seu ok.
+- [RESOLVIDO em 23/12/2026] Domínio verificado, migração rodada, variáveis cadastradas e envio testado no site publicado.
+- [RESOLVIDO em 23/12/2026] O Resend está citado em `/privacidade`.

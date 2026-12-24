@@ -235,7 +235,7 @@ projeto Supabase e política de backup**: não documentadas no código-fonte (s�
 painel do Supabase, fora deste repositório) — **pendência**: confirmar no painel e registrar aqui
 antes do lançamento.
 
-## 19. Vercel
+## 19. Hostinger
 
 Hospedagem e execução do site/Server Actions. Como qualquer provedor de hosting, gera registros
 técnicos de acesso (logs de requisição) que podem incluir a URL completa de cada requisição —
@@ -259,7 +259,8 @@ a Fase 17).
 ## 22. Terceiros (lista real, só os efetivamente integrados)
 
 - **Supabase** — banco de dados (Seção 18).
-- **Vercel** — hospedagem (Seção 19).
+- **Hostinger** — hospedagem (Seção 19).
+- **Resend** — envio do aviso interno por e-mail a cada projeto recebido (`docs/EMAIL-NOTIFICATIONS.md`).
 - **Google (GA4)** — analytics, opcional/condicionado a configuração + consentimento (Seção 20).
 - **Meta (Pixel)** — marketing, opcional/condicionado a configuração + consentimento (Seção 21).
 
@@ -267,7 +268,7 @@ Nenhum outro fornecedor processa dado pessoal deste projeto hoje.
 
 ## 23. Transferência internacional
 
-Supabase e Vercel podem processar/armazenar dados fora do Brasil, dependendo da região escolhida
+Supabase, Hostinger e Resend podem processar/armazenar dados fora do Brasil, dependendo da região escolhida
 no painel de cada serviço (não documentada neste repositório — ver Seção 18). Google e Meta
 operam infraestrutura global própria. Nenhuma localização específica é inventada aqui — a
 Política de Privacidade pública usa a formulação genérica "podem processar dados fora do Brasil,
